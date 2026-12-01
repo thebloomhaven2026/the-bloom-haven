@@ -92,7 +92,7 @@ const copy = {
     settingsTitle: 'Store preferences', storeName: 'Store name', tagline: 'Tagline', paymentMethods: 'Payment methods', materialCategories: 'Material categories', productCategories: 'Product categories',
     restore: 'Restore backup', confirmImport: 'Replace local data with this backup?', importWarning: 'A safety copy of your current data will be saved before replacing it.', financialSummary: 'Financial summary',
     taxNote: 'Tax is not calculated until you configure the applicable rules for your business.', netSales: 'Net sales', productCosts: 'Product costs', purchases: 'Purchases', lastPurchase: 'Last purchase',
-    edit: 'Edit', delete: 'Delete', low: 'Low', noLow: 'No low-stock items. Nice work!', performance: 'Sales performance', actualData: 'Based on recorded sales', addSupplier: 'Add supplier', purchases: 'Purchases',
+    edit: 'Edit', delete: 'Delete', low: 'Low', noLow: 'No low-stock items. Nice work!', performance: 'Sales performance', actualData: 'Based on recorded sales', addSupplier: 'Add supplier',
     deleteBlocked: 'This material is used in a product recipe. Remove it from the recipe first.', insufficient: 'There is not enough stock to complete this action.', savedBackup: 'Backup imported. Previous data remains in the safety copy.',
     stockReason: 'Restock, damage, correction...', categoryAll: 'All categories', quickProduct: 'Product search', selectCustomer: 'Select a customer', customProduct: 'Custom product',
     reports: 'Reports', exportCsv: 'Export CSV', settingsSaved: 'Settings saved', receiptFor: 'Thank you for growing with us.' },
@@ -113,7 +113,7 @@ const copy = {
     settingsTitle: 'Preferências da loja', storeName: 'Nome da loja', tagline: 'Assinatura da marca', paymentMethods: 'Formas de pagamento', materialCategories: 'Categorias de insumos', productCategories: 'Categorias de produtos',
     restore: 'Restaurar backup', confirmImport: 'Substituir os dados locais por este backup?', importWarning: 'Uma cópia de segurança dos dados atuais será salva antes da substituição.', financialSummary: 'Resumo financeiro',
     taxNote: 'Impostos não são calculados até você configurar as regras aplicáveis ao seu negócio.', netSales: 'Vendas líquidas', productCosts: 'Custos dos produtos', purchases: 'Compras', lastPurchase: 'Última compra',
-    edit: 'Editar', delete: 'Excluir', low: 'Baixo', noLow: 'Nenhum item com estoque baixo. Muito bem!', performance: 'Desempenho de vendas', actualData: 'Com base nas vendas registradas', addSupplier: 'Adicionar fornecedor', purchases: 'Compras',
+    edit: 'Editar', delete: 'Excluir', low: 'Baixo', noLow: 'Nenhum item com estoque baixo. Muito bem!', performance: 'Desempenho de vendas', actualData: 'Com base nas vendas registradas', addSupplier: 'Adicionar fornecedor',
     deleteBlocked: 'Este insumo está em uma receita. Remova-o da receita antes.', insufficient: 'Não há estoque suficiente para concluir esta ação.', savedBackup: 'Backup importado. Os dados anteriores estão na cópia de segurança.',
     stockReason: 'Reposição, dano, correção...', categoryAll: 'Todas as categorias', quickProduct: 'Buscar produto', selectCustomer: 'Selecione um cliente', customProduct: 'Produto avulso',
     reports: 'Relatórios', exportCsv: 'Exportar CSV', settingsSaved: 'Configurações salvas', receiptFor: 'Obrigado por cultivar com a gente.' }
