@@ -1,10 +1,6 @@
-# OS/editor files
-.DS_Store
-Thumbs.db
-.vscode/
-.idea/
-
-# Environment secrets (never commit these)
+node_modules
+dist
 .env
 .env.*
 !.env.example
+.DS_Store

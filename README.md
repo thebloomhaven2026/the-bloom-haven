@@ -1,30 +1,30 @@
-# THE BLOOM HAVEN – Terrarium Manager
+# THE BLOOM HAVEN — Terrarium Manager 2.0
 
-Botanical Inventory, Production & Sales Management
+A modular React + TypeScript + Vite foundation for botanical inventory, production, POS and business management.
 
-## Current version
+## Run locally
+```bash
+npm install
+npm run dev
+```
+Build check:
+```bash
+npm run build
+```
 
-This package contains the current standalone HTML version of THE BLOOM HAVEN – Terrarium Manager.
+## Included in this phase
+- Botanical responsive dashboard and navigation
+- Inventory register with stock adjustments and low-stock status
+- Multi-item sales cart, discounts, payment method and customer details
+- Production recipes with material consumption and batch history
+- Customer records and expense register
+- Revenue / cost overview and simple performance chart
+- Portuguese / English interface
+- Local browser persistence and JSON backup export/import
+- Legacy localStorage migration from `terrarium_db` (best-effort, retains original key)
 
-### Run locally
-1. Extract the ZIP file.
-2. Open `index.html` in a modern browser (Chrome, Edge, Firefox or Safari).
+## Important
+This phase remains local-first. It does NOT include Supabase, authentication, cross-device synchronization, barcode scanning, PDF generation, email delivery or PWA installation yet. Those will be added after this front-end foundation is reviewed and tested.
 
-No installation or build step is required.
-
-## Important data note
-
-This version stores its data in the browser's `localStorage` under the key `terrarium_db` (and the language preference under `tm_lang`). Data is local to the browser profile and website origin. It is not yet connected to a cloud database and does not synchronize between devices.
-
-Before replacing this version or moving to a different hosting URL, export and safely keep a backup of your data from inside the app.
-
-## GitHub
-
-To add this project to your new GitHub repository:
-1. Create the repository on GitHub.
-2. Upload the contents of this folder (`index.html`, `README.md`, and `.gitignore`) to the repository.
-3. Commit the files using your own GitHub account.
-
-## Planned next stage
-
-A future version can be migrated to a full web application with authentication, cloud database/synchronization, customer management, reporting and a responsive point-of-sale workflow. Those cloud features are not included in this standalone HTML package.
+## Data
+The new app uses `tbh_manager_v2`. It offers JSON export/import in Settings. Existing `terrarium_db` data is read during first launch when the new key is empty. Keep a separate backup before migrating.
