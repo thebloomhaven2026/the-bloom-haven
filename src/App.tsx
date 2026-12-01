@@ -1,61 +1,508 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
-import {LayoutDashboard,Boxes,ShoppingCart,Flower2,Users,Wallet,Settings,Plus,Search,Leaf,ArrowDownToLine,ArrowUpFromLine,Languages,Menu,X,Trash2,Download,Upload,PackageCheck,TrendingUp,AlertTriangle,Receipt,ChartNoAxesCombined} from 'lucide-react';
-import type {AppData,Material,Product,Sale,Customer,Expense} from './types';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import {
+  AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, CalendarDays, Check, ChevronDown,
+  ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Download, FileUp, Flower2,
+  Languages, Leaf, Minus, PackageCheck, Plus, Printer, Search, Settings, ShoppingBag,
+  ShoppingCart, Sprout, Trash2, TrendingUp, Users, Wallet, X
+} from 'lucide-react';
+import type { AppData, AppSettings, Batch, Customer, Expense, Material, Movement, PaymentEntry, Product, RecipeLine, Sale, SaleLine, Supplier } from './types';
 
-const blank:AppData={materials:[],products:[],sales:[],customers:[],expenses:[],batches:[]};
-const KEY='tbh_manager_v2';
-const legacy=()=>{try{return JSON.parse(localStorage.getItem('terrarium_db')||'null')}catch{return null}};
-const load=():AppData=>{try{const current=localStorage.getItem(KEY);if(current)return {...blank,...JSON.parse(current)};const old=legacy();if(old){const migrated:AppData={...blank,materials:old.materials||[],products:(old.products||[]).map((p:any)=>({...p,recipe:(p.recipe||[]).map((r:any)=>({materialId:r.materialId||r.id,qty:r.qty}))})),sales:(old.sales||[]).map((s:any)=>({id:s.id||uid(),date:s.date||new Date().toISOString(),receipt:s.receiptNo||('LEGACY-'+String(s.id||'SALE').slice(-8)),customer:s.customer||'Walk-in',payment:s.payment||'Not recorded',discount:s.discount||0,lines:s.lines||[{productId:s.productId||'',name:s.product||'Legacy item',qty:s.qty||1,price:s.price||0}],total:s.total??((s.qty||1)*(s.price||0)-(s.discount||0)),cost:0})),batches:(old.productionHistory||[]).map((b:any)=>({...b,date:b.date||new Date().toISOString(),qty:b.qty||0,cost:b.cost||0})),customers:old.customers||[],expenses:old.expenses||[]};localStorage.setItem(KEY,JSON.stringify(migrated));return migrated}}catch{}return blank};
-const uid=()=>crypto.randomUUID();
-const money=(n:number)=>new Intl.NumberFormat('en-IE',{style:'currency',currency:'EUR'}).format(n||0);
-const today=()=>new Date().toISOString().slice(0,10);
-type Lang='en'|'pt';
-const copy={en:{dashboard:'Dashboard',inventory:'Inventory',sales:'Point of sale',production:'Production',customers:'Customers',finance:'Finance',settings:'Settings',welcome:'A calmer way to grow your botanical business.',today:'Today',revenue:'Revenue',grossProfit:'Gross profit',stockValue:'Stock value',lowStock:'Low stock',recentSales:'Recent sales',quickActions:'Quick actions',newSale:'New sale',addMaterial:'Add material',addProduct:'Add terrarium',recordProduction:'Record production',allInventory:'Inventory overview',materials:'Materials',terrariums:'Terrariums',search:'Search...',item:'Item',category:'Category',stock:'Stock',unitCost:'Unit cost',status:'Status',actions:'Actions',inStock:'In stock',reorder:'Reorder',out:'Out of stock',add:'Add',save:'Save',cancel:'Cancel',name:'Name',quantity:'Quantity',unit:'Unit',minimum:'Minimum level',cost:'Cost (€)',supplier:'Supplier',sku:'SKU',price:'Selling price (€)',recipe:'Recipe',labour:'Labour cost (€)',selectMaterial:'Select material',qtyUsed:'Quantity used',adjust:'Adjust stock',direction:'Movement',entry:'Stock in',exit:'Stock out',reason:'Reason',product:'Product',customer:'Customer',payment:'Payment',discount:'Discount (€)',total:'Total',completeSale:'Complete sale',cart:'Cart',emptyCart:'Your cart is empty',noItems:'No records yet',closed:'Closed terrarium',open:'Open terrarium',mini:'Mini terrarium',batchQty:'Units to produce',produce:'Produce batch',expenses:'Expenses',addExpense:'Add expense',description:'Description',amount:'Amount (€)',date:'Date',profit:'Net result',monthly:'Monthly overview',customersTitle:'Customer book',email:'Email',phone:'Phone',notes:'Notes',import:'Import backup',export:'Export backup',language:'Language',backup:'Your data stays in this browser until cloud sync is connected.',searchItems:'Search items',addCustomer:'Add customer',addSale:'Add sale',salesHistory:'Sales history',expensesTitle:'Business expenses',batchHistory:'Production batches',unitPrice:'Unit price',margin:'Gross margin',all:'All',noLow:'No low-stock items. Nice work!',salesCount:'Transactions',itemsSold:'Items sold',chooseProduct:'Choose a product',chooseCustomer:'Walk-in customer',remove:'Remove',saved:'Saved locally',navHint:'BOTANICAL LIVING · BUSINESS STUDIO'},pt:{dashboard:'Painel',inventory:'Estoque',sales:'Ponto de venda',production:'Produção',customers:'Clientes',finance:'Financeiro',settings:'Configurações',welcome:'Uma forma mais tranquila de cultivar seu negócio botânico.',today:'Hoje',revenue:'Faturamento',grossProfit:'Lucro bruto',stockValue:'Valor do estoque',lowStock:'Estoque baixo',recentSales:'Vendas recentes',quickActions:'Ações rápidas',newSale:'Nova venda',addMaterial:'Adicionar insumo',addProduct:'Adicionar terrário',recordProduction:'Registrar produção',allInventory:'Visão do estoque',materials:'Insumos',terrariums:'Terrários',search:'Buscar...',item:'Item',category:'Categoria',stock:'Estoque',unitCost:'Custo unitário',status:'Situação',actions:'Ações',inStock:'Em estoque',reorder:'Repor',out:'Sem estoque',add:'Adicionar',save:'Salvar',cancel:'Cancelar',name:'Nome',quantity:'Quantidade',unit:'Unidade',minimum:'Estoque mínimo',cost:'Custo (€)',supplier:'Fornecedor',sku:'SKU',price:'Preço de venda (€)',recipe:'Receita',labour:'Mão de obra (€)',selectMaterial:'Selecione o insumo',qtyUsed:'Quantidade usada',adjust:'Ajustar estoque',direction:'Movimentação',entry:'Entrada',exit:'Saída',reason:'Motivo',product:'Produto',customer:'Cliente',payment:'Pagamento',discount:'Desconto (€)',total:'Total',completeSale:'Finalizar venda',cart:'Carrinho',emptyCart:'Seu carrinho está vazio',noItems:'Nenhum registro ainda',closed:'Terrário fechado',open:'Terrário aberto',mini:'Mini terrário',batchQty:'Unidades para produzir',produce:'Produzir lote',expenses:'Despesas',addExpense:'Adicionar despesa',description:'Descrição',amount:'Valor (€)',date:'Data',profit:'Resultado líquido',monthly:'Resumo mensal',customersTitle:'Cadastro de clientes',email:'E-mail',phone:'Telefone',notes:'Observações',import:'Importar backup',export:'Exportar backup',language:'Idioma',backup:'Seus dados ficam neste navegador até conectarmos a sincronização em nuvem.',searchItems:'Buscar itens',addCustomer:'Adicionar cliente',addSale:'Adicionar venda',salesHistory:'Histórico de vendas',expensesTitle:'Despesas do negócio',batchHistory:'Lotes de produção',unitPrice:'Preço unitário',margin:'Margem bruta',all:'Todos',noLow:'Nenhum item com estoque baixo. Muito bem!',salesCount:'Transações',itemsSold:'Itens vendidos',chooseProduct:'Escolha um produto',chooseCustomer:'Cliente avulso',remove:'Remover',saved:'Salvo localmente',navHint:'BOTANICAL LIVING · BUSINESS STUDIO'}};
-export default function App(){
- const [data,setData]=useState<AppData>(load);const [page,setPage]=useState('dashboard');const [lang,setLang]=useState<Lang>('en');const [query,setQuery]=useState('');const [mobile,setMobile]=useState(false);const [toast,setToast]=useState('');const [cart,setCart]=useState<{productId:string;qty:number}[]>([]);const [discount,setDiscount]=useState(0);const [customerId,setCustomerId]=useState('');const [payment,setPayment]=useState('Card');const [modal,setModal]=useState('');const [editing,setEditing]=useState<any>(null);const fileRef=useRef<HTMLInputElement>(null);const t=copy[lang];
- useEffect(()=>{localStorage.setItem(KEY,JSON.stringify(data))},[data]);
- const notify=(s:string)=>{setToast(s);setTimeout(()=>setToast(''),2400)};
- const low=data.materials.filter(m=>m.qty<=m.min);
- const revenue=data.sales.reduce((s,x)=>s+x.total,0),cost=data.sales.reduce((s,x)=>s+x.cost,0),expenses=data.expenses.reduce((s,x)=>s+x.amount,0),profit=revenue-cost-expenses;
- const stockValue=data.materials.reduce((s,m)=>s+m.qty*m.cost,0);
- const filtered=data.materials.filter(m=>(m.name+' '+m.category+' '+m.sku).toLowerCase().includes(query.toLowerCase()));
- const addMaterial=(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);const m:Material={id:editing?.id||uid(),name:String(f.get('name')),category:String(f.get('category')),unit:String(f.get('unit')),qty:Number(f.get('qty')??0),min:Number(f.get('min')??0),cost:Number(f.get('cost')??0),supplier:String(f.get('supplier')),sku:String(f.get('sku'))};setData(d=>({...d,materials:editing?d.materials.map(x=>x.id===m.id?m:x):[m,...d.materials]}));setModal('');setEditing(null);notify(t.saved)};
- const addProduct=(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);const p:Product={id:editing?.id||uid(),name:String(f.get('name')),sku:String(f.get('sku')),price:Number(f.get('price')??0),stock:Number(f.get('stock')??0),labour:Number(f.get('labour')??0),recipe:editing?.recipe||[]};setData(d=>({...d,products:editing?d.products.map(x=>x.id===p.id?p:x):[p,...d.products]}));setModal('');setEditing(null);notify(t.saved)};
- const addCustomer=(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);const c:Customer={id:uid(),name:String(f.get('name')),email:String(f.get('email')),phone:String(f.get('phone')),notes:String(f.get('notes'))};setData(d=>({...d,customers:[c,...d.customers]}));setModal('');notify(t.saved)};
- const addExpense=(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);const x:Expense={id:uid(),date:String(f.get('date')),category:String(f.get('category')),description:String(f.get('description')),amount:Number(f.get('amount')??0)};setData(d=>({...d,expenses:[x,...d.expenses]}));setModal('');notify(t.saved)};
- const stockMove=(id:string,delta:number)=>{setData(d=>({...d,materials:d.materials.map(m=>m.id===id?{...m,qty:Math.max(0,m.qty+delta)}:m)}));notify(t.saved)};
- const addToCart=(id:string)=>setCart(c=>{const found=c.find(x=>x.productId===id);return found?c.map(x=>x.productId===id?{...x,qty:x.qty+1}:x):[...c,{productId:id,qty:1}]});
- const cartLines=cart.map(c=>({p:data.products.find(p=>p.id===c.productId)!,qty:c.qty})).filter(x=>x.p);
- const cartTotal=cartLines.reduce((s,x)=>s+x.p.price*x.qty,0);
- const checkout=()=>{if(!cartLines.length)return;for(const x of cartLines){if(x.p.stock<x.qty){notify('Insufficient finished stock');return}}const total=Math.max(0,cartTotal-discount);const c=data.customers.find(x=>x.id===customerId);const sale:Sale={id:uid(),date:new Date().toISOString(),receipt:'TBH-'+Date.now().toString().slice(-7),customer:c?.name||'Walk-in',payment,discount,lines:cartLines.map(x=>({productId:x.p.id,name:x.p.name,qty:x.qty,price:x.p.price})),total,cost:cartLines.reduce((s,x)=>s+(x.p.labour+x.p.recipe.reduce((v,r)=>v+(data.materials.find(m=>m.id===r.materialId)?.cost||0)*r.qty,0))*x.qty,0)};setData(d=>({...d,products:d.products.map(p=>{const line=cartLines.find(x=>x.p.id===p.id);return line?{...p,stock:p.stock-line.qty}:p}),sales:[sale,...d.sales]}));setCart([]);setDiscount(0);notify(t.saved)};
- const produce=(e:any)=>{e.preventDefault();const f=new FormData(e.currentTarget);const p=data.products.find(x=>x.id===f.get('product'));const qty=+(f.get('qty')||0);if(!p||qty<1)return;const req=p.recipe.map(r=>({m:data.materials.find(m=>m.id===r.materialId),q:r.qty*qty}));if(req.some(x=>!x.m||x.m.qty<x.q)){notify('Insufficient material stock');return}const batchCost=req.reduce((s,x)=>s+(x.m?.cost||0)*x.q,0)+p.labour*qty;setData(d=>({...d,materials:d.materials.map(m=>{const r=req.find(x=>x.m?.id===m.id);return r?{...m,qty:m.qty-r.q}:m}),products:d.products.map(x=>x.id===p.id?{...x,stock:x.stock+qty}:x),batches:[{id:uid(),date:new Date().toISOString(),product:p.name,qty,cost:batchCost},...d.batches]}));setModal('');notify(t.saved)};
- const exportBackup=()=>{const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='the-bloom-haven-backup.json';a.click();URL.revokeObjectURL(a.href)};
- const importBackup=(f?:File)=>{if(!f)return;const r=new FileReader();r.onload=()=>{try{setData({...blank,...JSON.parse(String(r.result))});notify(t.saved)}catch{notify('Invalid backup file')}};r.readAsText(f)};
- const nav=[['dashboard',LayoutDashboard],['inventory',Boxes],['sales',ShoppingCart],['production',Flower2],['customers',Users],['finance',Wallet],['settings',Settings]] as const;
- const pageTitle=t[page as keyof typeof t]||t.dashboard;
- const kpi=(label:string,value:string,sub:string,Icon:any)=> <article className="kpi"><div className="kpi-top"><span>{label}</span><Icon size={18}/></div><strong>{value}</strong><small>{sub}</small></article>;
- const openForm=(which:string,item:any=null)=>{setEditing(item);setModal(which)};
- return <div className="app-shell">
-  <aside className={`sidebar ${mobile?'open':''}`}><div className="brand"><div className="brand-mark"><Leaf size={22}/></div><div><b>THE BLOOM HAVEN</b><small>BOTANICAL LIVING</small></div><button className="mobile-close" onClick={()=>setMobile(false)}><X/></button></div><div className="side-label">{t.navHint}</div><nav>{nav.map(([id,Icon])=><button key={id} className={page===id?'active':''} onClick={()=>{setPage(id);setMobile(false);setQuery('')}}><Icon size={18}/><span>{t[id as keyof typeof t]}</span>{id==='inventory'&&low.length>0&&<em>{low.length}</em>}</button>)}</nav><div className="sidebar-bottom"><div className="sync-dot"/><span>{t.saved}</span><small>LOCAL MODE · PHASE 1</small></div></aside>
-  <main className="main"><header className="topbar"><button className="mobile-menu" onClick={()=>setMobile(true)}><Menu/></button><div><span className="crumb">THE BLOOM HAVEN / {pageTitle.toUpperCase()}</span><h1>{pageTitle}</h1></div><div className="top-actions"><button className="lang" onClick={()=>setLang(l=>l==='en'?'pt':'en')}><Languages size={16}/>{lang.toUpperCase()}</button><div className="avatar">BH</div></div></header>
-  <div className="content">
-  {page==='dashboard'&&<><section className="welcome"><div><span className="overline">BOTANICAL BUSINESS OVERVIEW</span><h2>{t.welcome}</h2><p>{new Date().toLocaleDateString(lang==='pt'?'pt-PT':'en-IE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p></div><div className="welcome-art"><Flower2 size={92}/><span>Grow with intention.</span></div></section><div className="kpi-grid">{kpi(t.revenue,money(revenue),t.today,TrendingUp)}{kpi(t.grossProfit,money(profit),'After recorded costs',ChartNoAxesCombined)}{kpi(t.stockValue,money(stockValue),`${data.materials.length} ${t.materials.toLowerCase()}`,Boxes)}{kpi(t.lowStock,String(low.length),t.lowStock,AlertTriangle)}</div><div className="dash-grid"><section className="panel"><div className="panel-heading"><div><span className="overline">PERFORMANCE</span><h3>{t.monthly}</h3></div><span className="soft-tag">{t.revenue}</span></div><div className="chart">{Array.from({length:7},(_,i)=>{const vals=[18,34,27,51,43,69,58];return <div className="chart-col" key={i}><div className="bar" style={{height:vals[i]+'%'}}/><small>{['M','T','W','T','F','S','S'][i]}</small></div>})}</div><p className="muted-note">Illustrative visual until real dated analytics are connected.</p></section><section className="panel"><div className="panel-heading"><div><span className="overline">ATTENTION</span><h3>{t.lowStock}</h3></div><AlertTriangle size={18}/></div>{low.length?low.slice(0,5).map(m=><div className="list-row" key={m.id}><span className="plant-dot"><Leaf size={15}/></span><div><b>{m.name}</b><small>{m.qty} {m.unit} · min {m.min}</small></div><span className="status warn">{t.reorder}</span></div>):<p className="empty">{t.noLow}</p>}</section></div><section className="panel"><div className="panel-heading"><div><span className="overline">LATEST ACTIVITY</span><h3>{t.recentSales}</h3></div><button className="text-button" onClick={()=>setPage('sales')}>View all →</button></div><SalesTable sales={data.sales.slice(0,5)} lang={lang}/></section><div className="quick-grid"><button onClick={()=>setPage('sales')}><ShoppingCart/><span>{t.newSale}</span></button><button onClick={()=>openForm('material')}><Plus/><span>{t.addMaterial}</span></button><button onClick={()=>openForm('product')}><Flower2/><span>{t.addProduct}</span></button><button onClick={()=>setPage('production')}><PackageCheck/><span>{t.recordProduction}</span></button></div></>}
-  {page==='inventory'&&<><div className="page-intro"><div><span className="overline">STOCK CONTROL</span><h2>{t.allInventory}</h2><p>{data.materials.length} materials · {data.products.length} terrariums</p></div><button className="primary" onClick={()=>openForm('material')}><Plus size={16}/>{t.addMaterial}</button></div><div className="toolbar"><div className="search"><Search size={17}/><input placeholder={t.searchItems} value={query} onChange={e=>setQuery(e.target.value)}/></div><button className="outline" onClick={()=>openForm('product')}><Plus size={16}/>{t.addProduct}</button></div><section className="panel table-panel"><div className="panel-heading"><h3>{t.materials}</h3><span className="soft-tag">{filtered.length} items</span></div><div className="table-scroll"><table><thead><tr><th>{t.item}</th><th>{t.category}</th><th>{t.stock}</th><th>{t.unitCost}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{filtered.map(m=><tr key={m.id}><td><b>{m.name}</b><small>{m.sku||'—'}</small></td><td>{m.category}</td><td>{m.qty} {m.unit}</td><td>{money(m.cost)}</td><td><span className={`status ${m.qty<=m.min?'warn':'good'}`}>{m.qty<=m.min?t.reorder:t.inStock}</span></td><td><div className="row-actions"><button title={t.entry} onClick={()=>stockMove(m.id,1)}><ArrowDownToLine size={15}/></button><button title={t.exit} onClick={()=>stockMove(m.id,-1)}><ArrowUpFromLine size={15}/></button><button title={t.remove} onClick={()=>setData(d=>({...d,materials:d.materials.filter(x=>x.id!==m.id)}))}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table>{!filtered.length&&<p className="empty">{t.noItems}</p>}</div></section><section className="panel"><div className="panel-heading"><h3>{t.terrariums}</h3><span className="soft-tag">{data.products.length} items</span></div><div className="product-grid">{data.products.map(p=><article className="product-card" key={p.id}><div className="product-icon"><Flower2/></div><div><b>{p.name}</b><small>{p.sku||'No SKU'} · {p.stock} {t.stock.toLowerCase()}</small></div><strong>{money(p.price)}</strong><button className="mini-link" onClick={()=>openForm('product',p)}>Edit details</button></article>)}</div></section></>}
-  {page==='sales'&&<><div className="page-intro"><div><span className="overline">CHECKOUT STUDIO</span><h2>{t.sales}</h2><p>Build a basket, apply a discount and record the payment.</p></div></div><div className="pos-grid"><section className="panel"><div className="panel-heading"><h3>{t.chooseProduct}</h3><span className="soft-tag">{data.products.length} products</span></div><div className="product-grid">{data.products.map(p=><button className="pos-product" key={p.id} disabled={p.stock<1} onClick={()=>addToCart(p.id)}><div className="product-icon"><Flower2/></div><b>{p.name}</b><small>{p.stock} available</small><strong>{money(p.price)}</strong><Plus size={16}/></button>)}</div></section><section className="panel cart-panel"><div className="panel-heading"><h3>{t.cart}</h3><span className="soft-tag">{cart.length}</span></div>{cartLines.length?cartLines.map(({p,qty})=><div className="cart-line" key={p.id}><div><b>{p.name}</b><small>{money(p.price)} each</small></div><div className="qty-control"><button onClick={()=>setCart(c=>c.map(x=>x.productId===p.id?{...x,qty:Math.max(1,x.qty-1)}:x))}>−</button><b>{qty}</b><button onClick={()=>setCart(c=>c.map(x=>x.productId===p.id?{...x,qty:Math.min(p.stock,x.qty+1)}:x))}>+</button></div><strong>{money(p.price*qty)}</strong><button className="icon-button" onClick={()=>setCart(c=>c.filter(x=>x.productId!==p.id))}><X size={15}/></button></div>):<p className="empty">{t.emptyCart}</p>}<label className="field-label">{t.customer}</label><select value={customerId} onChange={e=>setCustomerId(e.target.value)}><option value="">{t.chooseCustomer}</option>{data.customers.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select><label className="field-label">{t.payment}</label><select value={payment} onChange={e=>setPayment(e.target.value)}><option>Card</option><option>Cash</option><option>Bank transfer</option></select><label className="field-label">{t.discount}</label><input type="number" min="0" value={discount} onChange={e=>setDiscount(+e.target.value)}/><div className="total-row"><span>{t.total}</span><strong>{money(Math.max(0,cartTotal-discount))}</strong></div><button className="primary full" disabled={!cartLines.length} onClick={checkout}>{t.completeSale}</button></section></div><section className="panel"><div className="panel-heading"><h3>{t.salesHistory}</h3><span className="soft-tag">{data.sales.length}</span></div><SalesTable sales={data.sales} lang={lang}/></section></>}
-  {page==='production'&&<><div className="page-intro"><div><span className="overline">MAKING & CRAFT</span><h2>{t.production}</h2><p>Recipes, material consumption and batch records.</p></div><button className="primary" onClick={()=>setModal('production')}><Plus size={16}/>{t.recordProduction}</button></div><section className="panel"><div className="panel-heading"><h3>{t.batchHistory}</h3><span className="soft-tag">{data.batches.length} batches</span></div>{data.batches.length?data.batches.map(b=><div className="list-row" key={b.id}><span className="plant-dot"><Flower2 size={16}/></span><div><b>{b.product}</b><small>{new Date(b.date).toLocaleDateString()} · {b.qty} units</small></div><strong>{money(b.cost)}</strong></div>):<p className="empty">{t.noItems}</p>}</section><section className="panel"><div className="panel-heading"><h3>{t.terrariums}</h3></div>{data.products.map(p=><div className="list-row" key={p.id}><div><b>{p.name}</b><small>{p.recipe.length} recipe components</small></div><strong>{p.stock} ready</strong></div>)}</section></>}
-  {page==='customers'&&<><div className="page-intro"><div><span className="overline">RELATIONSHIPS</span><h2>{t.customersTitle}</h2><p>Keep customer details and build a purchase history.</p></div><button className="primary" onClick={()=>openForm('customer')}><Plus size={16}/>{t.addCustomer}</button></div><section className="panel">{data.customers.map(c=><div className="list-row" key={c.id}><div className="customer-avatar">{c.name.slice(0,1).toUpperCase()}</div><div><b>{c.name}</b><small>{c.email} · {c.phone}</small></div><span className="status good">{data.sales.filter(s=>s.customer===c.name).length} purchases</span></div>)}{!data.customers.length&&<p className="empty">{t.noItems}</p>}</section></>}
-  {page==='finance'&&<><div className="page-intro"><div><span className="overline">MONEY & MARGINS</span><h2>{t.finance}</h2><p>Track recorded sales, product costs and operating expenses.</p></div><button className="primary" onClick={()=>openForm('expense')}><Plus size={16}/>{t.addExpense}</button></div><div className="kpi-grid">{kpi(t.revenue,money(revenue),t.salesCount,TrendingUp)}{kpi('Product costs',money(cost),'Cost recorded at checkout',Boxes)}{kpi(t.expenses,money(expenses),'Operating expenses',Wallet)}{kpi(t.profit,money(profit),'Revenue less recorded costs',ChartNoAxesCombined)}</div><section className="panel"><div className="panel-heading"><h3>{t.expensesTitle}</h3></div>{data.expenses.map(x=><div className="list-row" key={x.id}><div><b>{x.description}</b><small>{x.date} · {x.category}</small></div><strong>{money(x.amount)}</strong></div>)}{!data.expenses.length&&<p className="empty">{t.noItems}</p>}</section></>}
-  {page==='settings'&&<><div className="page-intro"><div><span className="overline">PREFERENCES & SAFETY</span><h2>{t.settings}</h2><p>{t.backup}</p></div></div><section className="panel settings-card"><div className="settings-line"><div><b>{t.language}</b><small>English / Português</small></div><button className="outline" onClick={()=>setLang(l=>l==='en'?'pt':'en')}>{lang==='en'?'Switch to Português':'Mudar para English'}</button></div><div className="settings-line"><div><b>{t.export}</b><small>Download all local records as JSON.</small></div><button className="primary" onClick={exportBackup}><Download size={16}/>{t.export}</button></div><div className="settings-line"><div><b>{t.import}</b><small>Restore a previously exported JSON backup.</small></div><button className="outline" onClick={()=>fileRef.current?.click()}><Upload size={16}/>{t.import}</button><input ref={fileRef} hidden type="file" accept="application/json" onChange={e=>importBackup(e.target.files?.[0])}/></div><div className="notice">{t.backup} Supabase integration is intentionally deferred to phase 2.</div></section></>}
-  </div></main>
-  {modal&&<div className="modal-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setModal('')}}><div className="modal"><div className="modal-head"><h3>{modal==='material'?t.addMaterial:modal==='product'?t.addProduct:modal==='customer'?t.addCustomer:modal==='expense'?t.addExpense:t.recordProduction}</h3><button className="icon-button" onClick={()=>setModal('')}><X/></button></div>
-  {modal==='material'&&<form onSubmit={addMaterial} className="form-grid"><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.sku} name="sku" defaultValue={editing?.sku}/><Field label={t.category} name="category" defaultValue={editing?.category}/><Field label={t.unit} name="unit" defaultValue={editing?.unit||'unit'}/><Field label={t.quantity} name="qty" type="number" defaultValue={editing?.qty||0}/><Field label={t.minimum} name="min" type="number" defaultValue={editing?.min||1}/><Field label={t.cost} name="cost" type="number" step="0.01" defaultValue={editing?.cost||0}/><Field label={t.supplier} name="supplier" defaultValue={editing?.supplier}/><div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>{t.cancel}</button><button className="primary">{t.save}</button></div></form>}
-  {modal==='product'&&<form onSubmit={addProduct} className="form-grid"><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.sku} name="sku" defaultValue={editing?.sku}/><Field label={t.price} name="price" type="number" step="0.01" defaultValue={editing?.price||0}/><Field label={t.stock} name="stock" type="number" defaultValue={editing?.stock||0}/><Field label={t.labour} name="labour" type="number" step="0.01" defaultValue={editing?.labour||0}/><div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>{t.cancel}</button><button className="primary">{t.save}</button></div><p className="form-note">Recipe editor is next in the production module; legacy recipes are retained on migration.</p></form>}
-  {modal==='customer'&&<form onSubmit={addCustomer} className="form-grid"><Field label={t.name} name="name" required/><Field label={t.email} name="email"/><Field label={t.phone} name="phone"/><Field label={t.notes} name="notes"/><div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>{t.cancel}</button><button className="primary">{t.save}</button></div></form>}
-  {modal==='expense'&&<form onSubmit={addExpense} className="form-grid"><Field label={t.date} name="date" type="date" defaultValue={today()}/><Field label={t.category} name="category" defaultValue="General"/><Field label={t.description} name="description" required/><Field label={t.amount} name="amount" type="number" step="0.01" required/><div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>{t.cancel}</button><button className="primary">{t.save}</button></div></form>}
-  {modal==='production'&&<form onSubmit={produce} className="form-grid"><label className="field-span">{t.product}<select name="product" required>{data.products.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select></label><Field label={t.batchQty} name="qty" type="number" defaultValue={1}/><div className="form-actions"><button type="button" className="outline" onClick={()=>setModal('')}>{t.cancel}</button><button className="primary">{t.produce}</button></div></form>}
-  </div></div>}
-  {toast&&<div className="toast"><span className="sync-dot"/>{toast}</div>}
- </div>
+const KEY = 'tbh_manager_v2';
+const LEGACY_KEY = 'terrarium_db';
+const DEFAULT_SETTINGS: AppSettings = {
+  language: 'en', currency: 'EUR', storeName: 'THE BLOOM HAVEN', tagline: 'BOTANICAL LIVING',
+  materialCategories: ['Plants', 'Glass', 'Substrate', 'Decoration', 'Packaging', 'Other'],
+  productCategories: ['Closed terrarium', 'Open terrarium', 'Mini terrarium', 'Other'],
+  paymentMethods: ['Cash', 'Card', 'Bank transfer', 'Other']
+};
+const EMPTY: AppData = { materials: [], suppliers: [], products: [], sales: [], customers: [], expenses: [], batches: [], movements: [], settings: DEFAULT_SETTINGS };
+type Lang = 'en' | 'pt';
+type Page = 'dashboard' | 'inventory' | 'sales' | 'production' | 'customers' | 'finance' | 'settings';
+type Modal = '' | 'material' | 'product' | 'supplier' | 'customer' | 'expense' | 'production' | 'stock' | 'sale-detail' | 'receipt' | 'import';
+type Range = 'today' | 'week' | 'month' | 'year' | 'all';
+type CartLine = { productId: string; qty: number; discount: number; discountType: 'percent' | 'amount' };
+
+const uid = () => globalThis.crypto?.randomUUID?.() || ('id-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8));
+const num = (v: unknown, fallback = 0) => Number.isFinite(Number(v)) ? Number(v) : fallback;
+const str = (v: unknown, fallback = '') => typeof v === 'string' ? v : fallback;
+const today = () => { const d = new Date(); d.setMinutes(d.getMinutes() - d.getTimezoneOffset()); return d.toISOString().slice(0, 10); };
+const freshSettings = (): AppSettings => ({ ...DEFAULT_SETTINGS, materialCategories: [...DEFAULT_SETTINGS.materialCategories], productCategories: [...DEFAULT_SETTINGS.productCategories], paymentMethods: [...DEFAULT_SETTINGS.paymentMethods] });
+const baseData = (): AppData => ({ ...EMPTY, materials: [], suppliers: [], products: [], sales: [], customers: [], expenses: [], batches: [], movements: [], settings: freshSettings() });
+
+function normalize(raw: any): AppData {
+  const d = raw && typeof raw === 'object' ? raw : {};
+  const products: Product[] = (Array.isArray(d.products) ? d.products : []).map((p: any) => ({
+    id: str(p.id, uid()), name: str(p.name, 'Untitled product'), sku: str(p.sku), category: str(p.category, 'Other'),
+    price: num(p.price), stock: num(p.stock), labour: num(p.labour), unitCost: num(p.unitCost, NaN),
+    recipe: (Array.isArray(p.recipe) ? p.recipe : []).map((r: any) => ({ id: str(r.id, uid()), materialId: str(r.materialId || r.id), qty: num(r.qty) }))
+  }));
+  return {
+    ...baseData(),
+    materials: (Array.isArray(d.materials) ? d.materials : []).map((m: any) => ({
+      id: str(m.id, uid()), name: str(m.name, 'Untitled material'), category: str(m.category, 'Other'), unit: str(m.unit, 'unit'),
+      qty: num(m.qty), min: num(m.min), cost: num(m.cost), supplier: str(m.supplier), sku: str(m.sku)
+    })),
+    suppliers: (Array.isArray(d.suppliers) ? d.suppliers : []).map((s: any) => ({ id: str(s.id, uid()), name: str(s.name, 'Supplier'), email: str(s.email), phone: str(s.phone), notes: str(s.notes) })),
+    products,
+    sales: (Array.isArray(d.sales) ? d.sales : []).map((s: any) => ({
+      id: str(s.id, uid()), date: str(s.date, new Date().toISOString()), receipt: str(s.receipt, str(s.receiptNo, 'LEGACY-' + String(s.id || 'SALE').slice(-8))),
+      customer: str(s.customer, 'Walk-in'), customerId: str(s.customerId), payment: str(s.payment, 'Not recorded'),
+      payments: Array.isArray(s.payments) ? s.payments.map((p: any) => ({ method: str(p.method, 'Other'), amount: num(p.amount) })) : undefined,
+      discount: num(s.discount), lines: (Array.isArray(s.lines) ? s.lines : [{ productId: str(s.productId), name: str(s.product, 'Legacy item'), qty: num(s.qty, 1), price: num(s.price) }]).map((l: any) => ({
+        id: str(l.id, uid()), productId: str(l.productId), name: str(l.name, 'Item'), qty: num(l.qty, 1), price: num(l.price), discount: num(l.discount), refundedQty: num(l.refundedQty)
+      })), total: num(s.total), cost: num(s.cost), note: str(s.note), refunds: Array.isArray(s.refunds) ? s.refunds : [], status: s.status || 'paid'
+    })),
+    customers: (Array.isArray(d.customers) ? d.customers : []).map((c: any) => ({ id: str(c.id, uid()), name: str(c.name, 'Customer'), email: str(c.email), phone: str(c.phone), notes: str(c.notes) })),
+    expenses: (Array.isArray(d.expenses) ? d.expenses : []).map((e: any) => ({ id: str(e.id, uid()), date: str(e.date, today()), category: str(e.category, 'General'), description: str(e.description), amount: num(e.amount) })),
+    batches: (Array.isArray(d.batches) ? d.batches : Array.isArray(d.productionHistory) ? d.productionHistory : []).map((b: any) => ({ id: str(b.id, uid()), date: str(b.date, new Date().toISOString()), product: str(b.product, 'Terrarium'), productId: str(b.productId), qty: num(b.qty), cost: num(b.cost) })),
+    movements: (Array.isArray(d.movements) ? d.movements : []).map((m: any) => ({ id: str(m.id, uid()), date: str(m.date, new Date().toISOString()), materialId: str(m.materialId), material: str(m.material), type: m.type || 'in', qty: num(m.qty), reason: str(m.reason), unitCost: num(m.unitCost) })),
+    settings: { ...freshSettings(), ...(d.settings || {}), language: d.settings?.language === 'pt' || d.language === 'pt' ? 'pt' : 'en', currency: 'EUR',
+      materialCategories: Array.isArray(d.settings?.materialCategories) ? d.settings.materialCategories : freshSettings().materialCategories,
+      productCategories: Array.isArray(d.settings?.productCategories) ? d.settings.productCategories : freshSettings().productCategories,
+      paymentMethods: Array.isArray(d.settings?.paymentMethods) ? d.settings.paymentMethods : freshSettings().paymentMethods }
+  };
 }
-function Field({label,name,type='text',defaultValue,required=false,step}:any){return <label className="field"><span>{label}</span><input name={name} type={type} defaultValue={defaultValue} required={required} step={step}/></label>}
-function SalesTable({sales,lang}:{sales:Sale[];lang:Lang}){return <div className="table-scroll"><table><thead><tr><th>Receipt</th><th>{lang==='en'?'Customer':'Cliente'}</th><th>{lang==='en'?'Items':'Itens'}</th><th>{lang==='en'?'Date':'Data'}</th><th className="right">Total</th></tr></thead><tbody>{sales.map(s=><tr key={s.id}><td><b>{s.receipt}</b></td><td>{s.customer}</td><td>{s.lines.reduce((a,x)=>a+x.qty,0)}</td><td>{new Date(s.date).toLocaleDateString()}</td><td className="right">{money(s.total)}</td></tr>)}</tbody></table>{!sales.length&&<p className="empty">{lang==='en'?'No sales recorded yet':'Nenhuma venda registrada'}</p>}</div>}
+
+function loadData(): AppData {
+  try {
+    const saved = localStorage.getItem(KEY);
+    if (saved) return normalize(JSON.parse(saved));
+    const legacy = localStorage.getItem(LEGACY_KEY);
+    if (legacy) { const migrated = normalize(JSON.parse(legacy)); localStorage.setItem(KEY, JSON.stringify(migrated)); return migrated; }
+  } catch (error) { console.error('Could not load local business data', error); }
+  return baseData();
+}
+
+const copy = {
+  en: { dashboard: 'Dashboard', inventory: 'Stock', sales: 'Sales', production: 'Production', customers: 'Customers', finance: 'Finance', settings: 'Settings',
+    welcome: 'A calmer way to grow your botanical business.', today: 'Today', week: '7 days', month: 'This month', year: 'This year', all: 'All time', revenue: 'Sales',
+    grossProfit: 'Gross profit', result: 'Net result', stockValue: 'Material value', lowStock: 'Low stock', recentSales: 'Recent sales', quickActions: 'Quick actions',
+    addMaterial: 'Add material', addProduct: 'Add terrarium', recordProduction: 'Record production', allInventory: 'Inventory overview', materials: 'Materials', terrariums: 'Terrariums',
+    search: 'Search...', item: 'Item', category: 'Category', stock: 'Stock', unitCost: 'Unit cost', status: 'Status', actions: 'Actions', inStock: 'In stock', reorder: 'Reorder', out: 'Out of stock',
+    add: 'Add', save: 'Save', cancel: 'Cancel', name: 'Name', quantity: 'Quantity', unit: 'Unit', minimum: 'Minimum stock', cost: 'Cost (€)', supplier: 'Supplier', sku: 'SKU',
+    price: 'Selling price (€)', recipe: 'Recipe', labour: 'Labour cost (€)', selectMaterial: 'Select material', qtyUsed: 'Quantity per unit', adjust: 'Stock movement', direction: 'Movement', entry: 'Stock in', exit: 'Stock out', reason: 'Reason',
+    product: 'Product', customer: 'Customer', payment: 'Payment', discount: 'Discount', total: 'Total', completeSale: 'Complete sale', cart: 'Basket', emptyCart: 'Your basket is empty',
+    noItems: 'No records yet', batchQty: 'Units to produce', produce: 'Produce batch', expenses: 'Expenses', addExpense: 'Add expense', description: 'Description', amount: 'Amount (€)', date: 'Date',
+    customerBook: 'Customer book', email: 'Email', phone: 'Phone', notes: 'Notes', import: 'Import backup', export: 'Export backup', language: 'Language',
+    backup: 'Your records stay in this browser. Export a backup regularly.', searchItems: 'Search items', addCustomer: 'Add customer', salesHistory: 'Sales history', expensesTitle: 'Business expenses', batchHistory: 'Production batches',
+    chooseProduct: 'Choose a product', walkIn: 'Walk-in customer', remove: 'Remove', saved: 'Saved locally', suppliers: 'Suppliers', movements: 'Stock history', productStock: 'Finished stock',
+    lineDiscount: 'Item discount', orderDiscount: 'Order discount', addPayment: 'Add payment method', amountPaid: 'Cash received', change: 'Change due', split: 'Split payment', note: 'Order note',
+    receipt: 'Receipt', printReceipt: 'Print receipt', refundUnit: 'Refund one unit', refund: 'Refund', searchSales: 'Search sales or receipts', noSales: 'No sales in this period',
+    settingsTitle: 'Store preferences', storeName: 'Store name', tagline: 'Tagline', paymentMethods: 'Payment methods', materialCategories: 'Material categories', productCategories: 'Product categories',
+    restore: 'Restore backup', confirmImport: 'Replace local data with this backup?', importWarning: 'A safety copy of your current data will be saved before replacing it.', financialSummary: 'Financial summary',
+    taxNote: 'Tax is not calculated until you configure the applicable rules for your business.', netSales: 'Net sales', productCosts: 'Product costs', purchases: 'Purchases', lastPurchase: 'Last purchase',
+    edit: 'Edit', delete: 'Delete', low: 'Low', noLow: 'No low-stock items. Nice work!', performance: 'Sales performance', actualData: 'Based on recorded sales', addSupplier: 'Add supplier', purchases: 'Purchases',
+    deleteBlocked: 'This material is used in a product recipe. Remove it from the recipe first.', insufficient: 'There is not enough stock to complete this action.', savedBackup: 'Backup imported. Previous data remains in the safety copy.',
+    stockReason: 'Restock, damage, correction...', categoryAll: 'All categories', quickProduct: 'Product search', selectCustomer: 'Select a customer', customProduct: 'Custom product',
+    reports: 'Reports', exportCsv: 'Export CSV', settingsSaved: 'Settings saved', receiptFor: 'Thank you for growing with us.' },
+  pt: { dashboard: 'Painel', inventory: 'Estoque', sales: 'Vendas', production: 'Produção', customers: 'Clientes', finance: 'Financeiro', settings: 'Configurações',
+    welcome: 'Uma forma mais tranquila de cultivar seu negócio botânico.', today: 'Hoje', week: '7 dias', month: 'Este mês', year: 'Este ano', all: 'Todo o período', revenue: 'Vendas',
+    grossProfit: 'Lucro bruto', result: 'Resultado líquido', stockValue: 'Valor dos insumos', lowStock: 'Estoque baixo', recentSales: 'Vendas recentes', quickActions: 'Ações rápidas',
+    addMaterial: 'Adicionar insumo', addProduct: 'Adicionar terrário', recordProduction: 'Registrar produção', allInventory: 'Visão do estoque', materials: 'Insumos', terrariums: 'Terrários',
+    search: 'Buscar...', item: 'Item', category: 'Categoria', stock: 'Estoque', unitCost: 'Custo unitário', status: 'Situação', actions: 'Ações', inStock: 'Em estoque', reorder: 'Repor', out: 'Sem estoque',
+    add: 'Adicionar', save: 'Salvar', cancel: 'Cancelar', name: 'Nome', quantity: 'Quantidade', unit: 'Unidade', minimum: 'Estoque mínimo', cost: 'Custo (€)', supplier: 'Fornecedor', sku: 'SKU',
+    price: 'Preço de venda (€)', recipe: 'Receita', labour: 'Mão de obra (€)', selectMaterial: 'Selecione o insumo', qtyUsed: 'Quantidade por unidade', adjust: 'Movimentação', direction: 'Movimentação', entry: 'Entrada', exit: 'Saída', reason: 'Motivo',
+    product: 'Produto', customer: 'Cliente', payment: 'Pagamento', discount: 'Desconto', total: 'Total', completeSale: 'Finalizar venda', cart: 'Carrinho', emptyCart: 'Seu carrinho está vazio',
+    noItems: 'Nenhum registro ainda', batchQty: 'Unidades para produzir', produce: 'Produzir lote', expenses: 'Despesas', addExpense: 'Adicionar despesa', description: 'Descrição', amount: 'Valor (€)', date: 'Data',
+    customerBook: 'Cadastro de clientes', email: 'E-mail', phone: 'Telefone', notes: 'Observações', import: 'Importar backup', export: 'Exportar backup', language: 'Idioma',
+    backup: 'Seus registros ficam neste navegador. Exporte um backup regularmente.', searchItems: 'Buscar itens', addCustomer: 'Adicionar cliente', salesHistory: 'Histórico de vendas', expensesTitle: 'Despesas do negócio', batchHistory: 'Lotes de produção',
+    chooseProduct: 'Escolha um produto', walkIn: 'Cliente avulso', remove: 'Remover', saved: 'Salvo localmente', suppliers: 'Fornecedores', movements: 'Histórico do estoque', productStock: 'Produtos prontos',
+    lineDiscount: 'Desconto no item', orderDiscount: 'Desconto no pedido', addPayment: 'Adicionar forma de pagamento', amountPaid: 'Valor recebido', change: 'Troco', split: 'Dividir pagamento', note: 'Observação do pedido',
+    receipt: 'Comprovante', printReceipt: 'Imprimir comprovante', refundUnit: 'Devolver uma unidade', refund: 'Devolução', searchSales: 'Buscar venda ou comprovante', noSales: 'Nenhuma venda neste período',
+    settingsTitle: 'Preferências da loja', storeName: 'Nome da loja', tagline: 'Assinatura da marca', paymentMethods: 'Formas de pagamento', materialCategories: 'Categorias de insumos', productCategories: 'Categorias de produtos',
+    restore: 'Restaurar backup', confirmImport: 'Substituir os dados locais por este backup?', importWarning: 'Uma cópia de segurança dos dados atuais será salva antes da substituição.', financialSummary: 'Resumo financeiro',
+    taxNote: 'Impostos não são calculados até você configurar as regras aplicáveis ao seu negócio.', netSales: 'Vendas líquidas', productCosts: 'Custos dos produtos', purchases: 'Compras', lastPurchase: 'Última compra',
+    edit: 'Editar', delete: 'Excluir', low: 'Baixo', noLow: 'Nenhum item com estoque baixo. Muito bem!', performance: 'Desempenho de vendas', actualData: 'Com base nas vendas registradas', addSupplier: 'Adicionar fornecedor', purchases: 'Compras',
+    deleteBlocked: 'Este insumo está em uma receita. Remova-o da receita antes.', insufficient: 'Não há estoque suficiente para concluir esta ação.', savedBackup: 'Backup importado. Os dados anteriores estão na cópia de segurança.',
+    stockReason: 'Reposição, dano, correção...', categoryAll: 'Todas as categorias', quickProduct: 'Buscar produto', selectCustomer: 'Selecione um cliente', customProduct: 'Produto avulso',
+    reports: 'Relatórios', exportCsv: 'Exportar CSV', settingsSaved: 'Configurações salvas', receiptFor: 'Obrigado por cultivar com a gente.' }
+};
+
+type Copy = typeof copy.en;
+const money = (value: number, lang: Lang = 'en') => new Intl.NumberFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { style: 'currency', currency: 'EUR' }).format(Number.isFinite(value) ? value : 0);
+const dateLabel = (value: string, lang: Lang) => new Intl.DateTimeFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(value));
+const safeNumber = (form: FormData, key: string, fallback = 0) => num(form.get(key), fallback);
+const saleRefunds = (sale: Sale) => (sale.refunds || []).reduce((sum, item) => sum + num(item.amount), 0);
+const netSale = (sale: Sale) => Math.max(0, sale.total - saleRefunds(sale));
+const periodStart = (range: Range) => {
+  const d = new Date(); d.setHours(0, 0, 0, 0);
+  if (range === 'today') return d;
+  if (range === 'week') { d.setDate(d.getDate() - 6); return d; }
+  if (range === 'month') { d.setDate(1); return d; }
+  if (range === 'year') { d.setMonth(0, 1); return d; }
+  return new Date(0);
+};
+const inRange = (value: string, range: Range) => new Date(value) >= periodStart(range);
+
+function ModalShell({ title, onClose, children, wide = false }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
+  return <div className="modal-backdrop" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <section className={'modal' + (wide ? ' modal-wide' : '')} role="dialog" aria-modal="true" aria-label={title}>
+      <div className="modal-heading"><div><span className="eyebrow">THE BLOOM HAVEN</span><h2>{title}</h2></div><button className="icon-button" onClick={onClose} aria-label="Close"><X size={18}/></button></div>
+      {children}
+    </section>
+  </div>;
+}
+
+function Field({ label, name, type = 'text', value, defaultValue, required = false, step, min, placeholder }: { label: string; name: string; type?: string; value?: string | number; defaultValue?: string | number; required?: boolean; step?: string; min?: string; placeholder?: string }) {
+  return <label className="field"><span>{label}</span><input name={name} type={type} value={value} defaultValue={defaultValue} required={required} step={step} min={min} placeholder={placeholder}/></label>;
+}
+
+export default function App() {
+  const [data, setData] = useState<AppData>(loadData);
+  const [page, setPage] = useState<Page>('dashboard');
+  const [lang, setLang] = useState<Lang>(() => data.settings.language);
+  const [range, setRange] = useState<Range>('month');
+  const [inventoryTab, setInventoryTab] = useState<'materials' | 'products' | 'suppliers' | 'movements'>('materials');
+  const [salesTab, setSalesTab] = useState<'checkout' | 'history'>('checkout');
+  const [query, setQuery] = useState('');
+  const [salesQuery, setSalesQuery] = useState('');
+  const [category, setCategory] = useState('');
+  const [toast, setToast] = useState('');
+  const [modal, setModal] = useState<Modal>('');
+  const [editing, setEditing] = useState<any>(null);
+  const [selectedSaleId, setSelectedSaleId] = useState('');
+  const [lastReceiptId, setLastReceiptId] = useState('');
+  const [mobileMenu, setMobileMenu] = useState(false);
+  const [cart, setCart] = useState<CartLine[]>([]);
+  const [orderDiscount, setOrderDiscount] = useState(0);
+  const [orderDiscountType, setOrderDiscountType] = useState<'percent' | 'amount'>('amount');
+  const [customerId, setCustomerId] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(data.settings.paymentMethods[0] || 'Cash');
+  const [splitPayments, setSplitPayments] = useState<PaymentEntry[] | null>(null);
+  const [cashReceived, setCashReceived] = useState('');
+  const [orderNote, setOrderNote] = useState('');
+  const [draftRecipe, setDraftRecipe] = useState<RecipeLine[]>([]);
+  const [pendingImport, setPendingImport] = useState<AppData | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const t: Copy = copy[lang];
+
+  useEffect(() => {
+    try { localStorage.setItem(KEY, JSON.stringify(data)); }
+    catch (error) { console.error('Could not save local business data', error); setToast('Could not save. Export a backup and clear space in this browser.'); }
+  }, [data]);
+  useEffect(() => {
+    const close = () => closeModal();
+    window.addEventListener('close-manager-modal', close);
+    return () => window.removeEventListener('close-manager-modal', close);
+  }, [modal]);
+  useEffect(() => { if (!toast) return; const timer = window.setTimeout(() => setToast(''), 3000); return () => window.clearTimeout(timer); }, [toast]);
+
+  const notify = (message: string) => setToast(message);
+  const lowMaterials = data.materials.filter((m) => m.qty <= m.min);
+  const salesInRange = data.sales.filter((s) => inRange(s.date, range));
+  const revenue = salesInRange.reduce((sum, sale) => sum + netSale(sale), 0);
+  const cogs = salesInRange.reduce((sum, sale) => {
+    const soldQty = sale.lines.reduce((a, line) => a + line.qty, 0);
+    const refundedQty = sale.lines.reduce((a, line) => a + num(line.refundedQty), 0);
+    return sum + (soldQty ? sale.cost * (soldQty - refundedQty) / soldQty : sale.cost);
+  }, 0);
+  const expenses = data.expenses.filter((e) => inRange(e.date, range)).reduce((sum, e) => sum + e.amount, 0);
+  const profit = revenue - cogs - expenses;
+  const stockValue = data.materials.reduce((sum, m) => sum + m.qty * m.cost, 0);
+  const filteredMaterials = data.materials.filter((m) => (m.name + ' ' + m.category + ' ' + m.sku).toLowerCase().includes(query.toLowerCase()));
+  const filteredProducts = data.products.filter((p) => (p.name + ' ' + p.category + ' ' + p.sku).toLowerCase().includes(query.toLowerCase()));
+  const productsForSale = data.products.filter((p) => (p.name + ' ' + p.category + ' ' + p.sku).toLowerCase().includes(query.toLowerCase()) && (!category || p.category === category));
+  const selectedSale = data.sales.find((s) => s.id === selectedSaleId);
+  const lastReceipt = data.sales.find((s) => s.id === lastReceiptId);
+
+  const updateData = (fn: (current: AppData) => AppData) => setData((current) => fn(current));
+  const closeModal = () => { setModal(''); setEditing(null); setDraftRecipe([]); };
+  const openForm = (which: Modal, item: any = null) => {
+    setEditing(item);
+    if (which === 'product') setDraftRecipe(item?.recipe?.map((r: RecipeLine) => ({ ...r })) || []);
+    setModal(which);
+  };
+  const navigate = (next: Page) => { setPage(next); setQuery(''); setCategory(''); setMobileMenu(false); };
+  const menu: { id: Page; label: string; icon: typeof Leaf }[] = [
+    { id: 'dashboard', label: t.dashboard, icon: TrendingUp }, { id: 'inventory', label: t.inventory, icon: Boxes },
+    { id: 'sales', label: t.sales, icon: ShoppingCart }, { id: 'production', label: t.production, icon: Sprout },
+    { id: 'customers', label: t.customers, icon: Users }, { id: 'finance', label: t.finance, icon: Wallet }, { id: 'settings', label: t.settings, icon: Settings }
+  ];
+
+  const kpi = (label: string, value: string, sub: string, Icon: typeof Leaf, tone = '') => <article className={'kpi-card ' + tone} key={label}>
+    <div className="kpi-icon"><Icon size={18}/></div><div className="kpi-label">{label}</div><strong>{value}</strong><small>{sub}</small>
+  </article>;
+  const addMaterial = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const material: Material = { id: editing?.id || uid(), name: str(f.get('name')), category: str(f.get('category'), 'Other'), unit: str(f.get('unit'), 'unit'), qty: safeNumber(f, 'qty'), min: safeNumber(f, 'min'), cost: safeNumber(f, 'cost'), supplier: str(f.get('supplier')), sku: str(f.get('sku')) };
+    updateData((d) => ({ ...d, materials: editing ? d.materials.map((m) => m.id === material.id ? material : m) : [material, ...d.materials] })); closeModal(); notify(t.saved);
+  };
+  const addProduct = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const product: Product = { id: editing?.id || uid(), name: str(f.get('name')), sku: str(f.get('sku')), category: str(f.get('category'), 'Other'), price: safeNumber(f, 'price'), stock: safeNumber(f, 'stock'), labour: safeNumber(f, 'labour'), unitCost: editing?.unitCost, recipe: draftRecipe.filter((r) => r.materialId && r.qty > 0) };
+    updateData((d) => ({ ...d, products: editing ? d.products.map((p) => p.id === product.id ? product : p) : [product, ...d.products] })); closeModal(); notify(t.saved);
+  };
+  const addSupplier = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const supplier: Supplier = { id: editing?.id || uid(), name: str(f.get('name')), email: str(f.get('email')), phone: str(f.get('phone')), notes: str(f.get('notes')) };
+    updateData((d) => ({ ...d, suppliers: editing ? d.suppliers.map((s) => s.id === supplier.id ? supplier : s) : [supplier, ...d.suppliers] })); closeModal(); notify(t.saved);
+  };
+  const addCustomer = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const customer: Customer = { id: editing?.id || uid(), name: str(f.get('name')), email: str(f.get('email')), phone: str(f.get('phone')), notes: str(f.get('notes')) };
+    updateData((d) => ({ ...d, customers: editing ? d.customers.map((c) => c.id === customer.id ? customer : c) : [customer, ...d.customers] })); if (!editing) setCustomerId(customer.id); closeModal(); notify(t.saved);
+  };
+  const addExpense = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const expense: Expense = { id: editing?.id || uid(), date: str(f.get('date'), today()), category: str(f.get('category'), 'General'), description: str(f.get('description')), amount: safeNumber(f, 'amount') };
+    updateData((d) => ({ ...d, expenses: editing ? d.expenses.map((x) => x.id === expense.id ? expense : x) : [expense, ...d.expenses] })); closeModal(); notify(t.saved);
+  };
+  const recordMovement = (materialId: string, qty: number, type: 'in' | 'out', reason: string) => {
+    const material = data.materials.find((m) => m.id === materialId); if (!material || qty <= 0) return;
+    if (type === 'out' && material.qty < qty) { notify(t.insufficient); return; }
+    const movement: Movement = { id: uid(), date: new Date().toISOString(), materialId, material: material.name, type, qty, reason, unitCost: material.cost };
+    updateData((d) => ({ ...d, materials: d.materials.map((m) => m.id === materialId ? { ...m, qty: Math.max(0, m.qty + (type === 'in' ? qty : -qty)) } : m), movements: [movement, ...d.movements] }));
+    closeModal(); notify(t.saved);
+  };
+  const deleteMaterial = (material: Material) => {
+    if (data.products.some((p) => p.recipe.some((r) => r.materialId === material.id))) { notify(t.deleteBlocked); return; }
+    if (!window.confirm((lang === 'pt' ? 'Excluir o insumo ' : 'Delete material ') + material.name + '?')) return;
+    updateData((d) => ({ ...d, materials: d.materials.filter((m) => m.id !== material.id) })); notify(t.saved);
+  };
+  const deleteProduct = (product: Product) => {
+    if (!window.confirm((lang === 'pt' ? 'Excluir o produto ' : 'Delete product ') + product.name + '?')) return;
+    updateData((d) => ({ ...d, products: d.products.filter((p) => p.id !== product.id) })); notify(t.saved);
+  };
+  const addToCart = (product: Product) => {
+    if (product.stock < 1) return;
+    setCart((current) => {
+      const line = current.find((x) => x.productId === product.id);
+      if (line) return current.map((x) => x.productId === product.id ? { ...x, qty: Math.min(product.stock, x.qty + 1) } : x);
+      return [...current, { productId: product.id, qty: 1, discount: 0, discountType: 'percent' }];
+    });
+  };
+  const cartDetails = cart.map((line) => ({ line, product: data.products.find((p) => p.id === line.productId) })).filter((x): x is { line: CartLine; product: Product } => Boolean(x.product));
+  const lineBase = (line: CartLine, product: Product) => product.price * line.qty;
+  const lineDiscount = (line: CartLine, product: Product) => Math.min(lineBase(line, product), line.discountType === 'percent' ? lineBase(line, product) * Math.max(0, Math.min(100, line.discount)) / 100 : Math.max(0, line.discount));
+  const subtotal = cartDetails.reduce((sum, x) => sum + lineBase(x.line, x.product) - lineDiscount(x.line, x.product), 0);
+  const orderDiscountValue = Math.min(subtotal, orderDiscountType === 'percent' ? subtotal * Math.max(0, Math.min(100, orderDiscount)) / 100 : Math.max(0, orderDiscount));
+  const saleTotal = Math.max(0, subtotal - orderDiscountValue);
+  const updateCartLine = (productId: string, patch: Partial<CartLine>) => setCart((current) => current.map((x) => x.productId === productId ? { ...x, ...patch } : x));
+  const startSplit = () => setSplitPayments([{ method: paymentMethod, amount: saleTotal / 2 }, { method: data.settings.paymentMethods[1] || paymentMethod, amount: saleTotal / 2 }]);
+  const addSplitRow = () => setSplitPayments((current) => [...(current || []), { method: data.settings.paymentMethods[0] || 'Cash', amount: 0 }]);
+  const finalizeSale = () => {
+    if (!cartDetails.length) return;
+    if (cartDetails.some(({ line, product }) => line.qty > product.stock)) { notify(t.insufficient); return; }
+    let payments: PaymentEntry[];
+    if (splitPayments?.length) {
+      payments = splitPayments.filter((p) => p.amount > 0);
+      const paid = payments.reduce((sum, p) => sum + p.amount, 0);
+      if (Math.abs(paid - saleTotal) > 0.01) { notify(lang === 'pt' ? 'As formas de pagamento precisam somar o total.' : 'Payment methods must add up to the total.'); return; }
+    } else {
+      if (paymentMethod === 'Cash' && cashReceived && num(cashReceived) < saleTotal) { notify(lang === 'pt' ? 'O valor recebido é menor que o total.' : 'Cash received is below the total.'); return; }
+      payments = [{ method: paymentMethod, amount: saleTotal }];
+    }
+    const selectedCustomer = data.customers.find((c) => c.id === customerId);
+    const lineDiscountTotal = cartDetails.reduce((sum, x) => sum + lineDiscount(x.line, x.product), 0);
+    const cost = cartDetails.reduce((sum, x) => {
+      const unitCost = Number.isFinite(x.product.unitCost) ? num(x.product.unitCost) : x.product.labour + x.product.recipe.reduce((acc, r) => acc + (data.materials.find((m) => m.id === r.materialId)?.cost || 0) * r.qty, 0);
+      return sum + unitCost * x.line.qty;
+    }, 0);
+    const sale: Sale = {
+      id: uid(), date: new Date().toISOString(), receipt: 'TBH-' + Date.now().toString().slice(-7), customer: selectedCustomer?.name || 'Walk-in', customerId: selectedCustomer?.id,
+      payment: payments.map((p) => p.method).join(' + '), payments, discount: lineDiscountTotal + orderDiscountValue,
+      lines: cartDetails.map(({ line, product }) => ({ id: uid(), productId: product.id, name: product.name, qty: line.qty, price: product.price, discount: lineDiscount(line, product), refundedQty: 0 })),
+      total: saleTotal, cost, note: orderNote.trim(), refunds: [], status: 'paid'
+    };
+    updateData((d) => ({ ...d, products: d.products.map((p) => { const sold = cartDetails.find((x) => x.product.id === p.id); return sold ? { ...p, stock: p.stock - sold.line.qty } : p; }), sales: [sale, ...d.sales] }));
+    setLastReceiptId(sale.id); setCart([]); setOrderDiscount(0); setSplitPayments(null); setCashReceived(''); setOrderNote(''); setCustomerId(''); setSalesTab('history'); setModal('receipt'); notify(t.saved);
+  };
+  const refundOne = (sale: Sale, line: SaleLine) => {
+    if (num(line.refundedQty) >= line.qty) return;
+    if (!window.confirm((lang === 'pt' ? 'Registrar devolução de 1 unidade de ' : 'Refund 1 unit of ') + line.name + '?')) return;
+    const gross = sale.lines.reduce((sum, item) => sum + item.price * item.qty - num(item.discount), 0);
+    const lineGross = Math.max(0, line.price * line.qty - num(line.discount));
+    const perUnitRefund = line.qty ? (gross ? (lineGross * (sale.total / gross)) / line.qty : line.price) : line.price;
+    const record = { id: uid(), lineId: line.id, date: new Date().toISOString(), qty: 1, amount: perUnitRefund };
+    const newRefundCount = sale.lines.reduce((sum, item) => sum + num(item.refundedQty) + (item.id === line.id ? 1 : 0), 0);
+    const totalQty = sale.lines.reduce((sum, item) => sum + item.qty, 0);
+    updateData((d) => ({
+      ...d,
+      sales: d.sales.map((s) => s.id === sale.id ? { ...s, lines: s.lines.map((l) => l.id === line.id ? { ...l, refundedQty: num(l.refundedQty) + 1 } : l), refunds: [...(s.refunds || []), record], status: newRefundCount >= totalQty ? 'refunded' : 'partially-refunded' } : s),
+      products: d.products.map((p) => p.id === line.productId ? { ...p, stock: p.stock + 1 } : p)
+    }));
+    notify(t.saved);
+  };
+  const produceBatch = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget); const product = data.products.find((p) => p.id === f.get('productId')); const qty = Math.floor(safeNumber(f, 'qty'));
+    if (!product || qty < 1) return;
+    const required = product.recipe.map((r) => ({ recipe: r, material: data.materials.find((m) => m.id === r.materialId), qty: r.qty * qty }));
+    if (required.some((x) => !x.material || x.material.qty < x.qty)) { notify(t.insufficient); return; }
+    const materialCost = required.reduce((sum, x) => sum + num(x.material?.cost) * x.qty, 0); const totalCost = materialCost + product.labour * qty; const unitCost = totalCost / qty;
+    const batch: Batch = { id: uid(), date: new Date().toISOString(), product: product.name, productId: product.id, qty, cost: totalCost };
+    const moves: Movement[] = required.filter((x) => x.material).map((x) => ({ id: uid(), date: new Date().toISOString(), materialId: x.material!.id, material: x.material!.name, type: 'production', qty: x.qty, reason: (lang === 'pt' ? 'Produção de ' : 'Production of ') + product.name, unitCost: x.material!.cost }));
+    updateData((d) => ({ ...d, materials: d.materials.map((m) => { const use = required.find((x) => x.material?.id === m.id); return use ? { ...m, qty: m.qty - use.qty } : m; }), products: d.products.map((p) => p.id === product.id ? { ...p, stock: p.stock + qty, unitCost } : p), batches: [batch, ...d.batches], movements: [...moves, ...d.movements] }));
+    closeModal(); notify(t.saved);
+  };
+  const exportBackup = () => {
+    const blob = new Blob([JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = 'the-bloom-haven-backup-' + today() + '.json'; a.click(); URL.revokeObjectURL(url);
+  };
+  const readImport = (file?: File) => {
+    if (!file) return;
+    const reader = new FileReader(); reader.onload = () => {
+      try { const parsed = JSON.parse(String(reader.result)); const candidate = parsed.data || parsed; if (!candidate || !Array.isArray(candidate.materials) || !Array.isArray(candidate.products) || !Array.isArray(candidate.sales)) throw new Error('Invalid format'); setPendingImport(normalize(candidate)); setModal('import'); }
+      catch { notify(lang === 'pt' ? 'Arquivo de backup inválido.' : 'Invalid backup file.'); }
+    }; reader.readAsText(file); if (fileRef.current) fileRef.current.value = '';
+  };
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    try { localStorage.setItem('tbh_manager_v2_before_import', JSON.stringify(data)); } catch (error) { console.error(error); }
+    setData(pendingImport); setLang(pendingImport.settings.language); setPendingImport(null); closeModal(); notify(t.savedBackup);
+  };
+  const saveSettings = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); const f = new FormData(e.currentTarget);
+    const settings: AppSettings = { ...data.settings, storeName: str(f.get('storeName'), DEFAULT_SETTINGS.storeName), tagline: str(f.get('tagline'), DEFAULT_SETTINGS.tagline), language: str(f.get('language'), lang) === 'pt' ? 'pt' : 'en', currency: 'EUR',
+      paymentMethods: str(f.get('paymentMethods')).split(',').map((x) => x.trim()).filter(Boolean), materialCategories: str(f.get('materialCategories')).split(',').map((x) => x.trim()).filter(Boolean), productCategories: str(f.get('productCategories')).split(',').map((x) => x.trim()).filter(Boolean) };
+    updateData((d) => ({ ...d, settings })); setLang(settings.language); setPaymentMethod(settings.paymentMethods[0] || 'Cash'); notify(t.settingsSaved);
+  };
+  const exportCsv = () => {
+    const rows = [['Date', 'Receipt', 'Customer', 'Items', 'Payments', 'Gross total', 'Refunds', 'Net total'], ...salesInRange.map((s) => [dateLabel(s.date, lang), s.receipt, s.customer, String(s.lines.reduce((a, l) => a + l.qty, 0)), s.payment, s.total.toFixed(2), saleRefunds(s).toFixed(2), netSale(s).toFixed(2)])];
+    const csv = rows.map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'the-bloom-haven-sales-' + today() + '.csv'; a.click(); URL.revokeObjectURL(url);
+  };
+
+  const periodOptions: { id: Range; label: string }[] = [{ id: 'today', label: t.today }, { id: 'week', label: t.week }, { id: 'month', label: t.month }, { id: 'year', label: t.year }, { id: 'all', label: t.all }];
+  const periodSelect = <select className="period-select" value={range} onChange={(e) => setRange(e.target.value as Range)} aria-label={lang === 'pt' ? 'Período' : 'Date range'}>{periodOptions.map((x) => <option value={x.id} key={x.id}>{x.label}</option>)}</select>;
+  const barData = useMemo(() => Array.from({ length: 7 }, (_, index) => {
+    const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - (6 - index)); const key = d.toISOString().slice(0, 10);
+    const total = data.sales.filter((s) => s.date.slice(0, 10) === key).reduce((sum, s) => sum + netSale(s), 0);
+    return { key, total, day: new Intl.DateTimeFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { weekday: 'short' }).format(d).slice(0, 2) };
+  }), [data.sales, lang]);
+  const maxBar = Math.max(1, ...barData.map((x) => x.total));
+  const bestProducts = useMemo(() => {
+    const totals = new Map<string, { name: string; qty: number; revenue: number }>();
+    salesInRange.forEach((s) => s.lines.forEach((line) => { const existing = totals.get(line.productId) || { name: line.name, qty: 0, revenue: 0 }; existing.qty += Math.max(0, line.qty - num(line.refundedQty)); existing.revenue += Math.max(0, line.price * (line.qty - num(line.refundedQty)) - num(line.discount)); totals.set(line.productId, existing); }));
+    return Array.from(totals.values()).sort((a, b) => b.qty - a.qty).slice(0, 4);
+  }, [salesInRange]);
+
+  const receiptModal = lastReceipt && <ModalShell title={t.receipt} onClose={() => { closeModal(); setLastReceiptId(''); }}>
+    <ReceiptView sale={lastReceipt} settings={data.settings} lang={lang} t={t}/>
+    <div className="modal-actions"><button className="button secondary" onClick={() => { closeModal(); setLastReceiptId(''); }}>{t.cancel}</button><button className="button primary" onClick={() => window.print()}><Printer size={16}/>{t.printReceipt}</button></div>
+  </ModalShell>;
+
+  return <div className="app-shell">
+    <header className="brand-header">
+      <a className="brand-logo" href="#dashboard" onClick={(e) => { e.preventDefault(); navigate('dashboard'); }} aria-label="The Bloom Haven home"><img src={import.meta.env.BASE_URL + 'brand/logo.png'} alt="The Bloom Haven · Botanical Living"/></a>
+      <div className="brand-header-copy"><span className="eyebrow">BOTANICAL BUSINESS STUDIO</span><h1>{data.settings.storeName || 'THE BLOOM HAVEN'}</h1><p>{t.welcome}</p></div>
+      <div className="header-actions"><button className="language-switch" onClick={() => { const next = lang === 'en' ? 'pt' : 'en'; setLang(next); updateData((d) => ({ ...d, settings: { ...d.settings, language: next } })); }}><Languages size={16}/>{lang.toUpperCase()}</button><button className="user-chip" onClick={() => navigate('settings')}><Leaf size={17}/><span>BOTANICAL LIVING</span></button></div>
+    </header>
+    <nav className={'main-nav' + (mobileMenu ? ' nav-open' : '')} aria-label="Main navigation">
+      <button className="nav-mobile-toggle" onClick={() => setMobileMenu((v) => !v)}><span>{t.dashboard}</span><ChevronDown size={16}/></button>
+      <div className="nav-links">{menu.map(({ id, label, icon: Icon }) => <button key={id} className={'nav-link' + (page === id ? ' active' : '')} onClick={() => navigate(id)}><Icon size={16}/><span>{label}</span>{id === 'inventory' && lowMaterials.length > 0 && <em>{lowMaterials.length}</em>}</button>)}</div>
+      <span className="local-indicator"><i/> {lang === 'pt' ? 'SALVO NESTE NAVEGADOR' : 'SAVED IN THIS BROWSER'}</span>
+    </nav>
+    <main className="main-content">
+      <div className="page-heading"><div><span className="eyebrow">{data.settings.tagline}</span><h2>{t[page]}</h2></div>{page !== 'settings' && <div className="heading-tools">{(page === 'dashboard' || page === 'finance') && periodSelect}{page === 'sales' && <button className="button secondary" onClick={exportCsv}><Download size={15}/>{t.exportCsv}</button>}</div>}</div>
+
+      {page === 'dashboard' && <>
+        <section className="welcome-card"><div><span className="eyebrow">{t.actualData}</span><h3>{t.welcome}</h3><p>{new Intl.DateTimeFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p></div><button className="button primary" onClick={() => navigate('sales')}><ShoppingCart size={16}/>{lang === 'pt' ? 'Abrir vendas' : 'Open sales'}</button></section>
+        <div className="kpi-grid">{kpi(t.revenue, money(revenue, lang), periodOptions.find((x) => x.id === range)?.label || '', CircleDollarSign)}{kpi(t.grossProfit, money(revenue - cogs, lang), lang === 'pt' ? 'Vendas menos custo dos produtos' : 'Sales less product costs', TrendingUp)}{kpi(t.result, money(profit, lang), lang === 'pt' ? 'Após despesas registradas' : 'After recorded expenses', Wallet)}{kpi(t.stockValue, money(stockValue, lang), data.materials.length + ' ' + t.materials.toLowerCase(), Boxes)}{kpi(t.lowStock, String(lowMaterials.length), t.lowStock, AlertTriangle, lowMaterials.length ? 'warning' : '')}</div>
+        <div className="dashboard-grid"><section className="panel sales-chart-panel"><div className="panel-heading"><div><span className="eyebrow">{t.performance}</span><h3>{t.week}</h3></div><span className="chart-total">{money(barData.reduce((sum, x) => sum + x.total, 0), lang)}</span></div>{barData.some((x) => x.total > 0) ? <div className="sales-chart">{barData.map((x) => <div className="chart-column" key={x.key}><div className="chart-value">{x.total ? money(x.total, lang) : ''}</div><div className="chart-track"><i style={{ height: Math.max(x.total ? 8 : 0, x.total / maxBar * 100) + '%' }}/></div><small>{x.day}</small></div>)}</div> : <EmptyState text={lang === 'pt' ? 'As vendas aparecerão aqui quando forem registradas.' : 'Sales will appear here once they are recorded.'}/>}</section>
+          <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.lowStock}</span><h3>{lang === 'pt' ? 'Atenção ao estoque' : 'Stock attention'}</h3></div><button className="quiet-link" onClick={() => { navigate('inventory'); setInventoryTab('materials'); }}>{t.inventory} <ChevronRight size={14}/></button></div>{lowMaterials.length ? lowMaterials.slice(0, 5).map((m) => <div className="compact-row" key={m.id}><span className="round-icon"><Leaf size={15}/></span><div className="row-main"><b>{m.name}</b><small>{m.qty} {m.unit} · {t.minimum.toLowerCase()} {m.min}</small></div><span className="status warn">{t.reorder}</span></div>) : <EmptyState text={t.noLow}/>}</section>
+        </div>
+        <div className="dashboard-grid lower-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.recentSales}</span><h3>{lang === 'pt' ? 'Últimas transações' : 'Latest transactions'}</h3></div><button className="quiet-link" onClick={() => { navigate('sales'); setSalesTab('history'); }}>{t.salesHistory} <ChevronRight size={14}/></button></div><SalesTable sales={data.sales.slice(0, 5)} lang={lang} onSelect={(sale) => { setSelectedSaleId(sale.id); setModal('sale-detail'); }}/></section>
+          <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.reports}</span><h3>{lang === 'pt' ? 'Mais vendidos' : 'Best sellers'}</h3></div></div>{bestProducts.length ? bestProducts.map((p, index) => <div className="compact-row" key={p.name}><span className="rank">0{index + 1}</span><div className="row-main"><b>{p.name}</b><small>{p.qty} {lang === 'pt' ? 'unidades' : 'units'}</small></div><strong>{money(p.revenue, lang)}</strong></div>) : <EmptyState text={lang === 'pt' ? 'Nenhuma venda registrada no período.' : 'No sales recorded in this period.'}/>}</section>
+        </div>
+        <div className="quick-actions"><button onClick={() => navigate('sales')}><ShoppingCart/><span>{lang === 'pt' ? 'Nova venda' : 'New sale'}</span></button><button onClick={() => openForm('material')}><Plus/><span>{t.addMaterial}</span></button><button onClick={() => openForm('product')}><Flower2/><span>{t.addProduct}</span></button><button onClick={() => openForm('production')}><PackageCheck/><span>{t.recordProduction}</span></button></div>
+      </>}
+
+      {page === 'inventory' && <>
+        <div className="section-toolbar"><div className="segmented-tabs">{(['materials', 'products', 'suppliers', 'movements'] as const).map((id) => <button key={id} className={inventoryTab === id ? 'selected' : ''} onClick={() => { setInventoryTab(id); setQuery(''); }}>{id === 'materials' ? t.materials : id === 'products' ? t.productStock : id === 'suppliers' ? t.suppliers : t.movements}</button>)}</div>
+          <div className="toolbar-actions">{inventoryTab !== 'movements' && <label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.searchItems}/></label>}{inventoryTab === 'materials' && <button className="button primary" onClick={() => openForm('material')}><Plus size={16}/>{t.addMaterial}</button>}{inventoryTab === 'products' && <button className="button primary" onClick={() => openForm('product')}><Plus size={16}/>{t.addProduct}</button>}{inventoryTab === 'suppliers' && <button className="button primary" onClick={() => openForm('supplier')}><Plus size={16}/>{t.addSupplier}</button>}</div>
+        </div>
+        {inventoryTab === 'materials' && <section className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">{t.materials}</span><h3>{filteredMaterials.length} {t.materials.toLowerCase()}</h3></div><span className="soft-tag">{money(stockValue, lang)}</span></div><MaterialTable items={filteredMaterials} lang={lang} t={t} onStock={(m) => openForm('stock', m)} onEdit={(m) => openForm('material', m)} onDelete={deleteMaterial}/>{!filteredMaterials.length && <EmptyState text={t.noItems}/>}</section>}
+        {inventoryTab === 'products' && <section className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">{t.productStock}</span><h3>{filteredProducts.length} {t.terrariums.toLowerCase()}</h3></div></div><ProductTable items={filteredProducts} lang={lang} t={t} onEdit={(p) => openForm('product', p)} onDelete={deleteProduct}/>{!filteredProducts.length && <EmptyState text={t.noItems}/>}</section>}
+        {inventoryTab === 'suppliers' && <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.suppliers}</span><h3>{data.suppliers.length} {t.suppliers.toLowerCase()}</h3></div></div>{data.suppliers.filter((s) => (s.name + ' ' + s.email + ' ' + s.phone).toLowerCase().includes(query.toLowerCase())).map((s) => <div className="list-row" key={s.id}><span className="round-icon"><Leaf size={16}/></span><div className="row-main"><b>{s.name}</b><small>{s.email} {s.phone ? '· ' + s.phone : ''}</small></div><span className="supplier-materials">{data.materials.filter((m) => m.supplier === s.name).length} {t.materials.toLowerCase()}</span><div className="row-actions"><button className="icon-button" onClick={() => openForm('supplier', s)}>{t.edit}</button><button className="icon-button danger-icon" onClick={() => updateData((d) => ({ ...d, suppliers: d.suppliers.filter((x) => x.id !== s.id) }))}><Trash2 size={15}/></button></div></div>)}{!data.suppliers.length && <EmptyState text={t.noItems}/>}</section>}
+        {inventoryTab === 'movements' && <section className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">{t.movements}</span><h3>{data.movements.length} {lang === 'pt' ? 'movimentações' : 'movements'}</h3></div></div><MovementTable movements={data.movements} lang={lang}/>{!data.movements.length && <EmptyState text={t.noItems}/>}</section>}
+      </>}
+
+      {page === 'sales' && <>
+        <div className="section-toolbar sales-toolbar"><div className="segmented-tabs"><button className={salesTab === 'checkout' ? 'selected' : ''} onClick={() => setSalesTab('checkout')}><ShoppingCart size={15}/>{lang === 'pt' ? 'Nova venda' : 'New sale'}</button><button className={salesTab === 'history' ? 'selected' : ''} onClick={() => setSalesTab('history')}><ClipboardList size={15}/>{t.salesHistory}<span className="tab-count">{data.sales.length}</span></button></div>{salesTab === 'history' && <label className="search-box"><Search size={16}/><input value={salesQuery} onChange={(e) => setSalesQuery(e.target.value)} placeholder={t.searchSales}/></label>}</div>
+        {salesTab === 'checkout' && <div className="pos-layout"><section className="pos-catalog panel"><div className="panel-heading"><div><span className="eyebrow">{t.chooseProduct}</span><h3>{data.products.length} {t.terrariums.toLowerCase()}</h3></div><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.quickProduct}/></label></div><div className="category-pills"><button className={!category ? 'active' : ''} onClick={() => setCategory('')}>{t.categoryAll}</button>{data.settings.productCategories.map((c) => <button className={category === c ? 'active' : ''} key={c} onClick={() => setCategory(category === c ? '' : c)}>{c}</button>)}</div><div className="pos-product-grid">{productsForSale.map((p) => <button className="pos-product" key={p.id} disabled={p.stock < 1} onClick={() => addToCart(p)}><span className="product-art"><Flower2 size={21}/></span><span className="pos-product-name">{p.name}</span><span className="pos-product-meta">{p.stock} {lang === 'pt' ? 'disponível' : 'available'}</span><strong>{money(p.price, lang)}</strong><Plus className="pos-add" size={17}/></button>)}</div>{!productsForSale.length && <EmptyState text={t.noItems}/>}</section>
+          <section className="cart-panel panel"><div className="panel-heading"><div><span className="eyebrow">{t.cart}</span><h3>{cartDetails.reduce((sum, x) => sum + x.line.qty, 0)} {lang === 'pt' ? 'itens' : 'items'}</h3></div><button className="quiet-link" onClick={() => setCart([])} disabled={!cart.length}>{t.remove} <X size={14}/></button></div>
+            <div className="cart-lines">{cartDetails.length ? cartDetails.map(({ line, product }) => <div className="cart-item" key={product.id}><div className="cart-item-top"><div><b>{product.name}</b><small>{money(product.price, lang)} · {product.stock} {lang === 'pt' ? 'em estoque' : 'in stock'}</small></div><button className="icon-button danger-icon" onClick={() => setCart((items) => items.filter((x) => x.productId !== product.id))} aria-label={t.remove}><X size={15}/></button></div><div className="cart-item-bottom"><div className="quantity-stepper"><button onClick={() => updateCartLine(product.id, { qty: Math.max(1, line.qty - 1) })} aria-label="Decrease quantity"><Minus size={13}/></button><span>{line.qty}</span><button onClick={() => updateCartLine(product.id, { qty: Math.min(product.stock, line.qty + 1) })} aria-label="Increase quantity"><Plus size={13}/></button></div><div className="item-discount"><select value={line.discountType} onChange={(e) => updateCartLine(product.id, { discountType: e.target.value as CartLine['discountType'] })} aria-label={t.lineDiscount}><option value="percent">%</option><option value="amount">€</option></select><input aria-label={t.lineDiscount} type="number" min="0" step="0.01" value={line.discount} onChange={(e) => updateCartLine(product.id, { discount: num(e.target.value) })}/></div><strong>{money(lineBase(line, product) - lineDiscount(line, product), lang)}</strong></div></div>) : <EmptyState text={t.emptyCart}/>}</div>
+            <div className="checkout-fields"><label className="field"><span>{t.customer}</span><div className="inline-select"><select value={customerId} onChange={(e) => setCustomerId(e.target.value)}><option value="">{t.walkIn}</option>{data.customers.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select><button className="small-icon" type="button" onClick={() => openForm('customer')} title={t.addCustomer}><Plus size={15}/></button></div></label>
+              <label className="field"><span>{t.note}</span><input value={orderNote} onChange={(e) => setOrderNote(e.target.value)} placeholder={lang === 'pt' ? 'Detalhes úteis para este pedido' : 'Details for this order'}/></label>
+              <div className="order-discount"><span>{t.orderDiscount}</span><div><select value={orderDiscountType} onChange={(e) => setOrderDiscountType(e.target.value as 'percent' | 'amount')}><option value="amount">€</option><option value="percent">%</option></select><input type="number" min="0" step="0.01" value={orderDiscount} onChange={(e) => setOrderDiscount(num(e.target.value))}/></div></div>
+              <div className="totals"><div><span>{lang === 'pt' ? 'Subtotal' : 'Subtotal'}</span><span>{money(subtotal, lang)}</span></div>{orderDiscountValue > 0 && <div className="discount-row"><span>{t.orderDiscount}</span><span>−{money(orderDiscountValue, lang)}</span></div>}<div className="grand-total"><span>{t.total}</span><strong>{money(saleTotal, lang)}</strong></div><small>{t.taxNote}</small></div>
+              {splitPayments ? <div className="payment-splits"><div className="split-heading"><b>{t.split}</b><button className="quiet-link" onClick={() => setSplitPayments(null)}>{t.cancel}</button></div>{splitPayments.map((p, index) => <div className="split-row" key={index}><select value={p.method} onChange={(e) => setSplitPayments((rows) => rows?.map((x, i) => i === index ? { ...x, method: e.target.value } : x) || null)}>{data.settings.paymentMethods.map((method) => <option key={method}>{method}</option>)}</select><input type="number" min="0" step="0.01" value={p.amount} onChange={(e) => setSplitPayments((rows) => rows?.map((x, i) => i === index ? { ...x, amount: num(e.target.value) } : x) || null)}/><button className="small-icon" onClick={() => setSplitPayments((rows) => { const next = (rows || []).filter((_, i) => i !== index); return next.length ? next : null; })}><X size={14}/></button></div>)}<button className="text-action" onClick={addSplitRow}><Plus size={14}/>{t.addPayment}</button><small>{lang === 'pt' ? 'Pago: ' : 'Paid: '}{money(splitPayments.reduce((sum, x) => sum + x.amount, 0), lang)} / {money(saleTotal, lang)}</small></div> : <div className="payment-choice"><label className="field"><span>{t.payment}</span><select value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>{data.settings.paymentMethods.map((method) => <option key={method}>{method}</option>)}</select></label>{paymentMethod === 'Cash' && <label className="field"><span>{t.amountPaid}</span><input type="number" min={saleTotal} step="0.01" value={cashReceived} onChange={(e) => setCashReceived(e.target.value)} placeholder={money(saleTotal, lang)}/>{cashReceived && num(cashReceived) >= saleTotal && <small className="change-note">{t.change}: {money(num(cashReceived) - saleTotal, lang)}</small>}</label>}<button className="text-action" onClick={startSplit} disabled={saleTotal <= 0}><Plus size={14}/>{t.split}</button></div>}
+              <button className="button primary full-width checkout-button" disabled={!cartDetails.length} onClick={finalizeSale}><Check size={17}/>{t.completeSale}<strong>{money(saleTotal, lang)}</strong></button>
+            </div>
+          </section>
+        </div>}
+        {salesTab === 'history' && <section className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">{t.salesHistory}</span><h3>{data.sales.length} {lang === 'pt' ? 'transações' : 'transactions'}</h3></div></div><SalesTable sales={data.sales.filter((s) => (s.receipt + ' ' + s.customer + ' ' + s.lines.map((l) => l.name).join(' ')).toLowerCase().includes(salesQuery.toLowerCase()))} lang={lang} onSelect={(sale) => { setSelectedSaleId(sale.id); setModal('sale-detail'); }}/></section>}
+      </>}
+
+      {page === 'production' && <>
+        <section className="production-intro panel"><div className="intro-icon"><Sprout size={24}/></div><div><span className="eyebrow">{lang === 'pt' ? 'RECEITAS E LOTES' : 'RECIPES & BATCHES'}</span><h3>{lang === 'pt' ? 'Planeje com precisão, produza com tranquilidade.' : 'Plan precisely. Produce calmly.'}</h3><p>{lang === 'pt' ? 'A produção consome insumos e aumenta o estoque de produtos prontos.' : 'Production consumes materials and increases finished stock.'}</p></div><button className="button primary" onClick={() => openForm('production')} disabled={!data.products.length}><Plus size={16}/>{t.recordProduction}</button></section>
+        <div className="production-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.recipe}</span><h3>{t.terrariums}</h3></div><button className="button secondary" onClick={() => openForm('product')}><Plus size={15}/>{t.addProduct}</button></div>{data.products.length ? data.products.map((p) => <div className="recipe-card" key={p.id}><div className="recipe-title"><span className="product-art"><Flower2 size={20}/></span><div className="row-main"><b>{p.name}</b><small>{p.recipe.length} {lang === 'pt' ? 'componentes' : 'components'} · {p.stock} {lang === 'pt' ? 'prontos' : 'ready'}</small></div><button className="icon-button" onClick={() => openForm('product', p)}>{t.edit}</button></div>{p.recipe.length ? <div className="recipe-ingredients">{p.recipe.map((r) => { const material = data.materials.find((m) => m.id === r.materialId); return <span key={r.id}>{material?.name || (lang === 'pt' ? 'Insumo removido' : 'Missing material')} · {r.qty} {material?.unit || ''}</span>; })}</div> : <p className="muted-copy">{lang === 'pt' ? 'Adicione insumos à receita para calcular o custo e controlar o consumo.' : 'Add materials to the recipe to calculate cost and track consumption.'}</p>}</div>) : <EmptyState text={t.noItems}/>}</section>
+          <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.batchHistory}</span><h3>{data.batches.length} {lang === 'pt' ? 'lotes registrados' : 'batches recorded'}</h3></div></div>{data.batches.slice(0, 8).map((b) => <div className="compact-row" key={b.id}><span className="round-icon"><PackageCheck size={15}/></span><div className="row-main"><b>{b.product}</b><small>{dateLabel(b.date, lang)} · {b.qty} {lang === 'pt' ? 'unidades' : 'units'}</small></div><strong>{money(b.cost, lang)}</strong></div>)}{!data.batches.length && <EmptyState text={t.noItems}/>}</section></div>
+      </>}
+
+      {page === 'customers' && <>
+        <div className="section-toolbar"><p className="muted-copy">{lang === 'pt' ? 'Histórico de compras e contato de cada cliente.' : 'Purchase history and contact details for every customer.'}</p><div className="toolbar-actions"><label className="search-box"><Search size={16}/><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t.search}/></label><button className="button primary" onClick={() => openForm('customer')}><Plus size={16}/>{t.addCustomer}</button></div></div>
+        <section className="panel customer-list">{data.customers.filter((c) => (c.name + ' ' + c.email + ' ' + c.phone).toLowerCase().includes(query.toLowerCase())).map((c) => { const purchases = data.sales.filter((s) => s.customerId === c.id || s.customer === c.name); const spent = purchases.reduce((sum, s) => sum + netSale(s), 0); const last = purchases.sort((a, b) => b.date.localeCompare(a.date))[0]; return <article className="customer-card" key={c.id}><span className="customer-avatar">{c.name.slice(0, 1).toUpperCase()}</span><div className="customer-main"><b>{c.name}</b><small>{c.email || '—'}{c.phone ? ' · ' + c.phone : ''}</small>{c.notes && <p>{c.notes}</p>}</div><div className="customer-stat"><small>{t.purchases}</small><b>{purchases.length}</b></div><div className="customer-stat"><small>{lang === 'pt' ? 'Total comprado' : 'Total spent'}</small><b>{money(spent, lang)}</b></div><div className="customer-stat last-stat"><small>{t.lastPurchase}</small><b>{last ? dateLabel(last.date, lang) : '—'}</b></div><button className="icon-button" onClick={() => openForm('customer', c)}>{t.edit}</button></article>; })}{!data.customers.length && <EmptyState text={t.noItems}/>}</section>
+      </>}
+
+      {page === 'finance' && <>
+        <div className="kpi-grid finance-kpis">{kpi(t.netSales, money(revenue, lang), periodOptions.find((x) => x.id === range)?.label || '', CircleDollarSign)}{kpi(t.productCosts, money(cogs, lang), lang === 'pt' ? 'Custo registrado na produção ou venda' : 'Cost saved at production or sale', Boxes)}{kpi(t.expenses, money(expenses, lang), lang === 'pt' ? 'Despesas registradas' : 'Recorded expenses', Wallet)}{kpi(t.result, money(profit, lang), lang === 'pt' ? 'Vendas líquidas menos custos e despesas' : 'Net sales less product costs and expenses', TrendingUp)}</div>
+        <div className="section-toolbar"><p className="muted-copy">{t.taxNote}</p><div className="toolbar-actions"><button className="button secondary" onClick={exportCsv}><Download size={15}/>{t.exportCsv}</button><button className="button primary" onClick={() => openForm('expense')}><Plus size={16}/>{t.addExpense}</button></div></div>
+        <section className="panel table-panel"><div className="panel-heading"><div><span className="eyebrow">{t.expensesTitle}</span><h3>{data.expenses.filter((x) => inRange(x.date, range)).length} {t.expenses.toLowerCase()}</h3></div><strong>{money(expenses, lang)}</strong></div><ExpenseTable expenses={data.expenses.filter((x) => inRange(x.date, range))} lang={lang} onEdit={(x) => openForm('expense', x)} onDelete={(x) => { if (window.confirm((lang === 'pt' ? 'Excluir despesa ' : 'Delete expense ') + x.description + '?')) updateData((d) => ({ ...d, expenses: d.expenses.filter((e) => e.id !== x.id) })); }}/>{!data.expenses.length && <EmptyState text={t.noItems}/>}</section>
+      </>}
+
+      {page === 'settings' && <>
+        <section className="settings-layout"><div className="panel settings-brand-panel"><span className="eyebrow">THE BLOOM HAVEN</span><img src={import.meta.env.BASE_URL + 'brand/logo.png'} alt="The Bloom Haven Botanical Living logo"/><p>{lang === 'pt' ? 'Marca oficial usada no cabeçalho e nos comprovantes.' : 'Official mark used in the header and receipts.'}</p></div>
+          <form className="panel settings-form" onSubmit={saveSettings}><div className="panel-heading"><div><span className="eyebrow">{t.settingsTitle}</span><h3>{lang === 'pt' ? 'Preferências da loja' : 'Store preferences'}</h3></div></div><div className="form-grid"><Field label={t.storeName} name="storeName" defaultValue={data.settings.storeName}/><Field label={t.tagline} name="tagline" defaultValue={data.settings.tagline}/><label className="field"><span>{t.language}</span><select name="language" defaultValue={lang}><option value="en">English</option><option value="pt">Português</option></select></label><Field label={lang === 'pt' ? 'Moeda' : 'Currency'} name="currency" value="EUR"/><label className="field full-field"><span>{t.paymentMethods}</span><input name="paymentMethods" defaultValue={data.settings.paymentMethods.join(', ')} placeholder="Cash, Card, Bank transfer"/></label><label className="field full-field"><span>{t.materialCategories}</span><input name="materialCategories" defaultValue={data.settings.materialCategories.join(', ')}/></label><label className="field full-field"><span>{t.productCategories}</span><input name="productCategories" defaultValue={data.settings.productCategories.join(', ')}/></label></div><div className="notice"><AlertTriangle size={16}/><p>{t.taxNote}</p></div><div className="form-actions"><button className="button primary"><Check size={16}/>{t.save}</button></div></form></section>
+        <section className="panel backup-panel"><div className="panel-heading"><div><span className="eyebrow">{lang === 'pt' ? 'SEGURANÇA DOS DADOS' : 'DATA SAFETY'}</span><h3>{lang === 'pt' ? 'Backup e restauração' : 'Backup and restore'}</h3></div></div><p>{t.backup}</p><div className="backup-actions"><button className="button secondary" onClick={exportBackup}><Download size={16}/>{t.export}</button><button className="button outline" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t.import}</button><input ref={fileRef} hidden type="file" accept="application/json" onChange={(e: ChangeEvent<HTMLInputElement>) => readImport(e.target.files?.[0])}/></div></section>
+      </>}
+    </main>
+    <footer className="page-footer"><span>THE BLOOM HAVEN · BOTANICAL LIVING</span><span>{lang === 'pt' ? 'GESTÃO LOCAL · SEUS DADOS FICAM NO NAVEGADOR' : 'LOCAL MANAGER · YOUR DATA STAYS IN THIS BROWSER'}</span></footer>
+    {toast && <div className="toast" role="status"><Check size={15}/>{toast}</div>}
+
+    {modal === 'material' && <ModalShell title={editing ? t.edit + ' ' + t.materials.toLowerCase() : t.addMaterial} onClose={closeModal}><form className="form-grid" onSubmit={addMaterial}><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.sku} name="sku" defaultValue={editing?.sku}/><label className="field"><span>{t.category}</span><select name="category" defaultValue={editing?.category || data.settings.materialCategories[0]}>{data.settings.materialCategories.map((c) => <option key={c}>{c}</option>)}</select></label><Field label={t.unit} name="unit" defaultValue={editing?.unit || 'unit'}/><Field label={t.quantity} name="qty" type="number" min="0" step="0.01" defaultValue={editing?.qty || 0}/><Field label={t.minimum} name="min" type="number" min="0" step="0.01" defaultValue={editing?.min || 0}/><Field label={t.cost} name="cost" type="number" min="0" step="0.01" defaultValue={editing?.cost || 0}/><label className="field"><span>{t.supplier}</span><select name="supplier" defaultValue={editing?.supplier || ''}><option value="">—</option>{data.suppliers.map((s) => <option key={s.id}>{s.name}</option>)}</select></label><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'product' && <ModalShell title={editing ? t.edit + ' ' + t.product.toLowerCase() : t.addProduct} onClose={closeModal} wide><form className="form-grid" onSubmit={addProduct}><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.sku} name="sku" defaultValue={editing?.sku}/><label className="field"><span>{t.category}</span><select name="category" defaultValue={editing?.category || data.settings.productCategories[0]}>{data.settings.productCategories.map((c) => <option key={c}>{c}</option>)}</select></label><Field label={t.price} name="price" type="number" min="0" step="0.01" defaultValue={editing?.price || 0}/><Field label={t.productStock} name="stock" type="number" min="0" step="1" defaultValue={editing?.stock || 0}/><Field label={t.labour} name="labour" type="number" min="0" step="0.01" defaultValue={editing?.labour || 0}/><div className="recipe-editor full-field"><div className="recipe-editor-heading"><div><span className="eyebrow">{t.recipe}</span><b>{lang === 'pt' ? 'Insumos por unidade' : 'Materials per unit'}</b></div><button className="button secondary small-button" type="button" onClick={() => setDraftRecipe((rows) => [...rows, { id: uid(), materialId: data.materials[0]?.id || '', qty: 1 }])}><Plus size={14}/>{lang === 'pt' ? 'Adicionar insumo' : 'Add material'}</button></div>{draftRecipe.length ? draftRecipe.map((line, index) => <div className="recipe-editor-row" key={line.id}><select value={line.materialId} onChange={(e) => setDraftRecipe((rows) => rows.map((r, i) => i === index ? { ...r, materialId: e.target.value } : r))}><option value="">{t.selectMaterial}</option>{data.materials.map((m) => <option value={m.id} key={m.id}>{m.name} · {m.unit}</option>)}</select><input type="number" min="0.01" step="0.01" aria-label={t.qtyUsed} value={line.qty} onChange={(e) => setDraftRecipe((rows) => rows.map((r, i) => i === index ? { ...r, qty: num(e.target.value) } : r))}/><button type="button" className="small-icon danger-icon" onClick={() => setDraftRecipe((rows) => rows.filter((_, i) => i !== index))}><Trash2 size={15}/></button></div>) : <p className="muted-copy">{lang === 'pt' ? 'Nenhum insumo na receita. Você pode adicionar depois.' : 'No recipe materials yet. You can add them later.'}</p>}</div><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'supplier' && <ModalShell title={editing ? t.edit + ' ' + t.suppliers.toLowerCase() : t.addSupplier} onClose={closeModal}><form className="form-grid" onSubmit={addSupplier}><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.email} name="email" type="email" defaultValue={editing?.email}/><Field label={t.phone} name="phone" defaultValue={editing?.phone}/><label className="field full-field"><span>{t.notes}</span><textarea name="notes" rows={3} defaultValue={editing?.notes}/></label><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'customer' && <ModalShell title={editing ? t.edit + ' ' + t.customers.toLowerCase() : t.addCustomer} onClose={closeModal}><form className="form-grid" onSubmit={addCustomer}><Field label={t.name} name="name" required defaultValue={editing?.name}/><Field label={t.email} name="email" type="email" defaultValue={editing?.email}/><Field label={t.phone} name="phone" defaultValue={editing?.phone}/><label className="field full-field"><span>{t.notes}</span><textarea name="notes" rows={3} defaultValue={editing?.notes}/></label><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'expense' && <ModalShell title={editing ? t.edit + ' ' + t.expenses.toLowerCase() : t.addExpense} onClose={closeModal}><form className="form-grid" onSubmit={addExpense}><Field label={t.date} name="date" type="date" defaultValue={editing?.date || today()}/><Field label={t.category} name="category" defaultValue={editing?.category || 'General'}/><label className="field full-field"><span>{t.description}</span><input name="description" required defaultValue={editing?.description}/></label><Field label={t.amount} name="amount" type="number" min="0" step="0.01" required defaultValue={editing?.amount || 0}/><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'production' && <ModalShell title={t.recordProduction} onClose={closeModal}><form className="form-grid" onSubmit={produceBatch}><label className="field full-field"><span>{t.product}</span><select name="productId" required>{data.products.map((p) => <option key={p.id} value={p.id}>{p.name} · {p.stock} {lang === 'pt' ? 'prontos' : 'ready'}</option>)}</select></label><Field label={t.batchQty} name="qty" type="number" min="1" step="1" required defaultValue="1"/><div className="form-note full-field">{lang === 'pt' ? 'O sistema verifica os insumos, registra o custo do lote e atualiza o estoque.' : 'The app checks materials, records batch cost and updates stock.'}</div><ModalActions t={t} submitLabel={t.produce}/></form></ModalShell>}
+    {modal === 'stock' && editing && <ModalShell title={t.adjust} onClose={closeModal}><form className="form-grid" onSubmit={(e) => { e.preventDefault(); const f = new FormData(e.currentTarget); recordMovement(editing.id, safeNumber(f, 'qty'), str(f.get('type')) as 'in' | 'out', str(f.get('reason'))); }}><div className="movement-target full-field"><span className="round-icon"><Leaf size={16}/></span><div><b>{editing.name}</b><small>{editing.qty} {editing.unit} {lang === 'pt' ? 'em estoque' : 'in stock'}</small></div></div><label className="field"><span>{t.direction}</span><select name="type"><option value="in">{t.entry}</option><option value="out">{t.exit}</option></select></label><Field label={t.quantity} name="qty" type="number" min="0.01" step="0.01" required defaultValue="1"/><label className="field full-field"><span>{t.reason}</span><input name="reason" required placeholder={t.stockReason}/></label><ModalActions t={t}/></form></ModalShell>}
+    {modal === 'sale-detail' && selectedSale && <ModalShell title={t.receipt + ' · ' + selectedSale.receipt} onClose={closeModal} wide><ReceiptView sale={selectedSale} settings={data.settings} lang={lang} t={t}/><div className="refund-list">{selectedSale.lines.map((line) => <div className="refund-line" key={line.id}><span>{line.name} · {line.qty - num(line.refundedQty)}/{line.qty}</span>{num(line.refundedQty) < line.qty && <button className="button outline small-button" onClick={() => refundOne(selectedSale, line)}>{t.refundUnit}</button>}</div>)}</div><div className="modal-actions"><button className="button secondary" onClick={() => window.print()}><Printer size={15}/>{t.printReceipt}</button><button className="button primary" onClick={closeModal}>{t.cancel}</button></div></ModalShell>}
+    {modal === 'receipt' && receiptModal}
+    {modal === 'import' && <ModalShell title={t.restore} onClose={() => { closeModal(); setPendingImport(null); }}><div className="confirm-copy"><AlertTriangle size={22}/><h3>{t.confirmImport}</h3><p>{t.importWarning}</p></div><div className="modal-actions"><button className="button secondary" onClick={() => { closeModal(); setPendingImport(null); }}>{t.cancel}</button><button className="button primary" onClick={confirmImport}>{t.restore}</button></div></ModalShell>}
+  </div>;
+}
+
+function ModalActions({ t, submitLabel }: { t: Copy; submitLabel?: string }) { return <div className="modal-actions full-field"><button type="button" className="button secondary" onClick={() => window.dispatchEvent(new CustomEvent('close-manager-modal'))}>{t.cancel}</button><button className="button primary" type="submit"><Check size={15}/>{submitLabel || t.save}</button></div>; }
+
+function EmptyState({ text }: { text: string }) { return <div className="empty-state"><span className="empty-flower"><Flower2 size={22}/></span><p>{text}</p></div>; }
+
+function MaterialTable({ items, lang, t, onStock, onEdit, onDelete }: { items: Material[]; lang: Lang; t: Copy; onStock: (m: Material) => void; onEdit: (m: Material) => void; onDelete: (m: Material) => void }) {
+  return <div className="table-wrap"><table><thead><tr><th>{t.item}</th><th>{t.category}</th><th>{t.supplier}</th><th>{t.stock}</th><th>{t.unitCost}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{items.map((m) => <tr key={m.id}><td><b>{m.name}</b><small>{m.sku || '—'}</small></td><td>{m.category}</td><td>{m.supplier || '—'}</td><td>{m.qty} {m.unit}<small>{lang === 'pt' ? 'mín. ' : 'min. '}{m.min} {m.unit}</small></td><td>{money(m.cost, lang)}</td><td><span className={'status ' + (m.qty <= m.min ? 'warn' : 'good')}>{m.qty <= m.min ? t.reorder : t.inStock}</span></td><td><div className="row-actions"><button className="icon-button" title={t.adjust} onClick={() => onStock(m)}><ArrowDownToLine size={15}/><ArrowUpFromLine size={15}/></button><button className="icon-button" title={t.edit} onClick={() => onEdit(m)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(m)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
+}
+
+function ProductTable({ items, lang, t, onEdit, onDelete }: { items: Product[]; lang: Lang; t: Copy; onEdit: (p: Product) => void; onDelete: (p: Product) => void }) {
+  return <div className="table-wrap"><table><thead><tr><th>{t.item}</th><th>{t.category}</th><th>{t.sku}</th><th>{t.stock}</th><th>{t.price}</th><th>{t.recipe}</th><th>{t.actions}</th></tr></thead><tbody>{items.map((p) => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.category}</td><td>{p.sku || '—'}</td><td><span className={'status ' + (p.stock ? 'good' : 'warn')}>{p.stock || t.out}</span></td><td>{money(p.price, lang)}</td><td>{p.recipe.length} {lang === 'pt' ? 'insumos' : 'materials'}</td><td><div className="row-actions"><button className="icon-button" title={t.edit} onClick={() => onEdit(p)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(p)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
+}
+
+function MovementTable({ movements, lang }: { movements: Movement[]; lang: Lang }) {
+  const labels: Record<string, string> = lang === 'pt' ? { in: 'Entrada', out: 'Saída', production: 'Produção', sale: 'Venda', refund: 'Devolução' } : { in: 'Stock in', out: 'Stock out', production: 'Production', sale: 'Sale', refund: 'Refund' };
+  return <div className="table-wrap"><table><thead><tr><th>{lang === 'pt' ? 'Data' : 'Date'}</th><th>{lang === 'pt' ? 'Insumo' : 'Material'}</th><th>{lang === 'pt' ? 'Tipo' : 'Type'}</th><th>{lang === 'pt' ? 'Quantidade' : 'Quantity'}</th><th>{lang === 'pt' ? 'Motivo' : 'Reason'}</th><th>{lang === 'pt' ? 'Custo unitário' : 'Unit cost'}</th></tr></thead><tbody>{movements.map((m) => <tr key={m.id}><td>{dateLabel(m.date, lang)}</td><td><b>{m.material}</b></td><td>{labels[m.type] || m.type}</td><td>{m.type === 'in' ? '+' : '−'}{m.qty}</td><td>{m.reason || '—'}</td><td>{money(m.unitCost, lang)}</td></tr>)}</tbody></table></div>;
+}
+
+function SalesTable({ sales, lang, onSelect }: { sales: Sale[]; lang: Lang; onSelect: (sale: Sale) => void }) {
+  const t = copy[lang];
+  if (!sales.length) return <EmptyState text={t.noSales}/>;
+  return <div className="table-wrap"><table><thead><tr><th>{t.receipt}</th><th>{t.customer}</th><th>{lang === 'pt' ? 'Itens' : 'Items'}</th><th>{t.date}</th><th>{t.payment}</th><th className="align-right">{t.total}</th></tr></thead><tbody>{sales.map((s) => <tr className="click-row" key={s.id} onClick={() => onSelect(s)}><td><b>{s.receipt}</b>{s.status && s.status !== 'paid' && <small className="refund-tag">{s.status === 'refunded' ? t.refund : lang === 'pt' ? 'Parcialmente devolvida' : 'Partially refunded'}</small>}</td><td>{s.customer}</td><td>{s.lines.reduce((sum, line) => sum + Math.max(0, line.qty - num(line.refundedQty)), 0)}</td><td>{dateLabel(s.date, lang)}</td><td>{s.payment}</td><td className="align-right">{money(netSale(s), lang)}</td></tr>)}</tbody></table></div>;
+}
+
+function ExpenseTable({ expenses, lang, onEdit, onDelete }: { expenses: Expense[]; lang: Lang; onEdit: (e: Expense) => void; onDelete: (e: Expense) => void }) {
+  const t = copy[lang];
+  if (!expenses.length) return null;
+  return <div className="table-wrap"><table><thead><tr><th>{t.date}</th><th>{t.description}</th><th>{t.category}</th><th className="align-right">{t.amount}</th><th>{t.actions}</th></tr></thead><tbody>{expenses.map((e) => <tr key={e.id}><td>{dateLabel(e.date, lang)}</td><td><b>{e.description}</b></td><td>{e.category}</td><td className="align-right">{money(e.amount, lang)}</td><td><div className="row-actions"><button className="icon-button" onClick={() => onEdit(e)}><Settings size={15}/></button><button className="icon-button danger-icon" onClick={() => onDelete(e)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
+}
+
+function ReceiptView({ sale, settings, lang, t }: { sale: Sale; settings: AppSettings; lang: Lang; t: Copy }) {
+  return <div className="receipt-paper"><img src={import.meta.env.BASE_URL + 'brand/logo.png'} alt="The Bloom Haven"/><p className="receipt-meta">{dateLabel(sale.date, lang)} · {sale.receipt}</p><div className="receipt-divider"/>{sale.lines.map((line) => <div className="receipt-line" key={line.id}><span>{line.qty} × {line.name}</span><strong>{money(line.price * line.qty - num(line.discount), lang)}</strong></div>)}{sale.discount > 0 && <div className="receipt-line muted"><span>{t.discount}</span><strong>−{money(sale.discount, lang)}</strong></div>}<div className="receipt-divider"/><div className="receipt-line receipt-total"><span>{t.total}</span><strong>{money(sale.total, lang)}</strong></div><div className="receipt-meta">{t.customer}: {sale.customer}<br/>{t.payment}: {sale.payment}</div>{sale.note && <p className="receipt-meta">{t.note}: {sale.note}</p>}<p className="receipt-thanks">{t.receiptFor}</p><small className="receipt-tagline">{settings.tagline}</small></div>;
+}
+
