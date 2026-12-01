@@ -7,3 +7,29 @@
 @media print{body *{visibility:hidden!important}.receipt-paper,.receipt-paper *{visibility:visible!important}.receipt-paper{display:block!important;position:absolute;left:0;top:0;width:100%;max-width:none;border:0;margin:0}.modal-actions,.modal-head{display:none!important}}
 .kpi-card{background:var(--paper);border:1px solid var(--line);border-radius:13px;padding:15px;min-width:0;position:relative}.kpi-icon{width:29px;height:29px;background:#edf2e9;border-radius:9px;color:#718d72;display:grid;place-items:center;float:right}.kpi-label{font-size:10px;color:#809087;padding-top:8px}.kpi-card strong{display:block;font:500 22px 'Playfair Display',serif;color:var(--forest);margin:11px 0 3px;overflow-wrap:anywhere}.kpi-card small{color:#9aa39b;font-size:9px}.kpi-card.warning strong,.kpi-card.warning .kpi-icon{color:#a77b3f}.table-wrap{overflow:auto}.align-right{text-align:right}.click-row{cursor:pointer}.click-row:hover{background:#f8f8f1}.refund-tag{color:#a46f47}.empty-state{text-align:center;padding:24px 10px;color:#a0a9a0}.empty-state p{font-size:10px;margin:8px 0 0}.empty-flower{width:37px;height:37px;margin:auto;border-radius:50%;background:#eef2e9;color:#819982;display:grid;place-items:center}.modal-heading{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.modal-heading h2{font:500 20px 'Playfair Display',serif;color:var(--forest);margin:4px 0 0}.modal-wide{width:min(760px,100%)}.order-discount{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}.order-discount>span{font-size:10px;color:#77857a}.order-discount>div{display:flex;gap:5px}.order-discount select,.order-discount input{border:1px solid var(--line);border-radius:7px;background:#fff;padding:7px;font-size:9px}.order-discount input{width:76px}.confirm-copy{text-align:center;padding:6px 12px;color:#879387}.confirm-copy>svg{color:#b18a52}.confirm-copy h3{font:500 16px 'Playfair Display';color:var(--forest)}.confirm-copy p{font-size:10px;line-height:1.6}
 
+/* Readability and landing destinations */
+.main-content{font-size:15px}
+.eyebrow{font-size:11px;letter-spacing:1.55px}
+.page-heading h2{font-size:32px}
+.panel-heading h3,.production-intro h3{font-size:20px}
+.kpi-label{font-size:13px}.kpi-card small{font-size:12px}.kpi-card strong{font-size:25px}
+th{font-size:12px;padding:12px 11px}td{font-size:13px;padding:14px 11px}td b{font-size:13px}td small{font-size:11px}
+.button{font-size:13px;padding:11px 15px}.field span,.field-label{font-size:13px}.field input,.field select,.field textarea,.checkout-fields select,.checkout-fields input,.settings-form input{font-size:13px;padding:11px}
+.search-box input,.search-box select,.period-select{font-size:13px}.segmented-tabs button{font-size:13px;padding:10px 13px}.quiet-link,.text-action{font-size:12px}
+.destination-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px;margin-bottom:16px}
+.destination-card{position:relative;min-height:205px;text-align:left;display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:21px 23px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(130deg,#f3f6ef,#fffefa);color:#4d6353;cursor:pointer;transition:transform .16s ease,box-shadow .16s ease}
+.destination-card:hover{transform:translateY(-2px);box-shadow:0 10px 24px #243a2912}
+.destination-sales{background:linear-gradient(130deg,#f5efe3,#fffefa)}
+.destination-icon{width:42px;height:42px;display:grid;place-items:center;border-radius:12px;background:#e4ecdf;color:#58765d}
+.destination-sales .destination-icon{background:#eee5d4;color:#8c754a}
+.destination-card strong{font:500 27px 'Playfair Display',serif;color:var(--forest)}
+.destination-card>span:not(.destination-icon):not(.eyebrow){font-size:14px;line-height:1.5;color:#758277;max-width:440px}
+.destination-card i{font-style:normal;font-weight:700;color:#47694f;font-size:13px;margin-top:auto}
+.inventory-toolbar{align-items:flex-start;flex-direction:column}
+.inventory-toolbar .toolbar-actions{width:100%;justify-content:flex-start}
+.inventory-filter{border:1px solid var(--line);border-radius:9px;background:#fffefa;color:#415449;padding:10px 12px;font-size:13px;min-height:40px}
+.recipe-card{padding:16px}.recipe-title .row-main b{font-size:14px}.recipe-title .row-main small,.recipe-ingredients span{font-size:12px}.muted-copy{font-size:13px}
+.row-main b,.customer-main>b{font-size:14px}.row-main small,.compact-row small,.list-row small{font-size:12px}
+.status{font-size:11px}.soft-tag{font-size:12px}.empty,.empty-state p{font-size:13px}
+@media(max-width:760px){.destination-grid{grid-template-columns:1fr}.destination-card{min-height:175px;padding:18px}.inventory-toolbar .toolbar-actions{align-items:stretch}.inventory-toolbar .toolbar-actions .search-box{flex:1}.inventory-filter{flex:1;min-width:120px}.inventory-toolbar .toolbar-actions .button{width:100%}.page-heading h2{font-size:27px}}
+
