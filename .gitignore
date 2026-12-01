@@ -1,0 +1,10 @@
+# OS/editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Environment secrets (never commit these)
+.env
+.env.*
+!.env.example

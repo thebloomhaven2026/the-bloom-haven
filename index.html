@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Terrarium Manager</title>
+<style>
+:root{--green:#1F3D2E;--green2:#526E5A;--mint:#E7EDE4;--bg:#F4F0E7;--ink:#26352C;--muted:#7B8176;--line:#E4DED2;--white:#FFFEFA;--red:#A64F45;--gold:#886F56;--sage:#7A8F74;--olive:#B7C3A7;--beige:#EDE7D9}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.55 Inter,system-ui,-apple-system,Segoe UI,sans-serif}
+button,input,select{font:inherit}button{cursor:pointer;border:0;border-radius:24px;padding:10px 17px;background:var(--green);color:white;font-weight:650;transition:all .18s ease}button:hover{filter:brightness(1.08);transform:translateY(-1px)}button.secondary{background:#edf2ee;color:var(--green)}button.danger{background:#faeceb;color:var(--red)}button.small{padding:6px 9px;font-size:12px}
+header{background:linear-gradient(115deg,#1F3D2E,#314E3B);color:white;padding:22px 30px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{display:flex;gap:12px;align-items:center}.logo{width:48px;height:48px;border-radius:50%;background:#EDE7D9;color:#1F3D2E;display:grid;place-items:center;font-family:Georgia,serif;font-size:22px;border:1px solid #B7C3A7}
+.brand h1{font-family:Georgia,'Times New Roman',serif;font-size:22px;font-weight:500;margin:0;letter-spacing:1.2px}.brand p{margin:3px 0 0;color:#D9E1D6;font-size:10px;letter-spacing:3px}
+.header-actions{display:flex;gap:8px;align-items:center}.header-actions select{background:#ffffff18;color:white;border:1px solid #ffffff55;padding:9px;border-radius:9px}.header-actions option{color:#203129}
+.shell{max-width:1250px;margin:auto;padding:24px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 25px;padding:12px 0;border-bottom:1px solid var(--line)}.tab{background:transparent;color:#667267;border:1px solid transparent;border-radius:30px;padding:9px 16px}.tab:hover{background:#E9EDE5;color:var(--green)}.tab.active{background:var(--green);color:white;border-color:var(--green);box-shadow:0 4px 12px #1F3D2E20}
+h2{font-family:Georgia,'Times New Roman',serif;font-size:27px;font-weight:500;margin:0 0 5px;color:var(--green)}h3{font-family:Georgia,'Times New Roman',serif;font-size:18px;font-weight:500;margin:0 0 14px;color:var(--green)}.sub{color:var(--muted);margin:0 0 20px}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:13px;margin:18px 0}.card,.panel{background:var(--white);border:1px solid var(--line);border-radius:17px;padding:19px;box-shadow:0 5px 20px #3C493A08}
+.kpi-label{color:var(--muted);font-size:12px}.kpi{font-size:25px;font-weight:750;margin-top:6px}.kpi-note{font-size:11px;color:var(--muted);margin-top:3px}
+.grid2{display:grid;grid-template-columns:1.2fr .8fr;gap:15px}.panel{margin-bottom:15px}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:12px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.5px;padding:10px 8px;border-bottom:1px solid var(--line)}td{padding:11px 8px;border-bottom:1px solid #edf1ed}tr:last-child td{border-bottom:0}.right{text-align:right}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:var(--mint);color:var(--green);font-size:11px;font-weight:650}.pill.low{background:#fff3df;color:#94651b}.empty{text-align:center;color:var(--muted);padding:25px}
+.formgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}.field label{font-size:12px;color:var(--muted);font-weight:650}.field input,.field select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#FFFEFA;color:var(--ink)}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:15px;flex-wrap:wrap}
+.modal{position:fixed;inset:0;background:#12251dcc;display:none;align-items:center;justify-content:center;padding:18px;z-index:10}.modal.show{display:flex}.dialog{background:white;border-radius:17px;padding:22px;width:min(570px,100%);max-height:90vh;overflow:auto}.dialog-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px}.dialog-head h3{margin:0;font-size:18px}.close{background:#edf2ee;color:var(--green);padding:6px 10px}
+.notice{background:#f0f5f1;border:1px solid #dce9df;padding:12px;border-radius:10px;color:#456451;font-size:12px;margin-top:12px}
+.pricebox{background:#f2f7f3;padding:14px;border-radius:12px;margin-top:12px}.pricebox strong{font-size:22px;color:var(--green)}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:25px}
+@media(max-width:800px){.cards{grid-template-columns:repeat(2,1fr)}.grid2{grid-template-columns:1fr}.shell{padding:16px}header{padding:16px}.table-wrap{overflow-x:auto}table{min-width:600px}}
+@media(max-width:480px){.cards{gap:8px}.card{padding:12px}.kpi{font-size:21px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}}
+
+.filterbar{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:10px;margin:12px 0 16px}
+.filterbar input,.filterbar select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:#FFFEFA;color:var(--ink)}
+.category-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin:14px 0}
+.category-tile{background:white;border:1px solid var(--line);border-radius:12px;padding:12px;text-align:left;color:var(--ink)}
+.category-tile.active{border:2px solid var(--green2);background:var(--mint)}
+.category-tile b{display:block;font-size:18px;color:var(--green)}
+.category-tile span{font-size:11px;color:var(--muted)}
+@media(max-width:650px){.filterbar{grid-template-columns:1fr}}
+
+.recipe-row{display:grid;grid-template-columns:1fr auto auto;gap:8px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.recipe-row:last-child{border-bottom:0}
+.production-preview{background:#f1f6f2;border:1px solid #dce9df;border-radius:13px;padding:15px;margin-top:14px}
+.production-preview table{margin-top:8px}
+.status-ok{color:#26734d;font-weight:700}.status-bad{color:#b84b45;font-weight:700}
+@media(max-width:600px){.recipe-row{grid-template-columns:1fr auto}.recipe-row button{grid-column:2}}
+
+.sort-head{background:transparent;color:inherit;padding:0;border-radius:0;font:inherit;text-transform:inherit;letter-spacing:inherit}
+.sort-head:hover{color:var(--green2);text-decoration:underline}
+.metric-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}
+.metric-grid .card{min-width:0}
+@media(max-width:900px){.metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+.eyebrow{font-size:10px;letter-spacing:2.5px;color:var(--sage);font-weight:700;margin-bottom:7px}
+.sales-hero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:25px 27px;background:linear-gradient(115deg,#E7EDE4,#F7F2E8);border:1px solid #DCE4D8;border-radius:20px;margin-bottom:16px}
+.sales-hero .sub{margin:7px 0 0;max-width:570px}.sales-primary{background:var(--green);white-space:nowrap}
+.sales-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:16px 0}
+.sales-kpi{background:var(--white);border:1px solid var(--line);border-radius:15px;padding:16px 19px}
+.sales-kpi span{display:block;color:var(--muted);font-size:12px}.sales-kpi strong{display:block;color:var(--green);font:25px Georgia;margin-top:5px}
+.sales-hint{font-size:12px;color:var(--muted)}.receipt-code{font-size:11px;color:var(--green);background:var(--mint);padding:5px 8px;border-radius:20px;font-weight:700}
+.sale-form-section{display:flex;align-items:center;gap:12px;margin:4px 0 12px}.sale-form-section h3{margin:0}.sale-form-section p{margin:1px 0 0}
+.sale-step{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--mint);color:var(--green);font:15px Georgia}
+.sale-total-preview{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding:16px;background:#F2F5EF;border-radius:12px;color:var(--muted)}
+.sale-total-preview strong{font:25px Georgia;color:var(--green)}
+.receipt-paper{background:#fffefa;color:#26352c;border:1px solid #e4ded2;border-radius:13px;padding:25px;max-width:100%;font-size:13px}
+.receipt-brand{display:flex;gap:12px;align-items:center;margin-bottom:20px}
+.receipt-brand-name{font:20px Georgia;letter-spacing:1px;color:var(--green)}.receipt-brand-sub{font-size:9px;letter-spacing:3px;color:var(--sage)}
+.receipt-rule{border-top:2px solid var(--green);margin:14px 0}.receipt-meta{display:flex;justify-content:space-between;gap:15px;padding:8px 0;border-bottom:1px solid #eee9df}
+.receipt-meta span:first-child{color:#7b8176}.receipt-table{width:100%;margin:19px 0}.receipt-table td,.receipt-table th{padding:9px 6px;border-bottom:1px solid #e9e5dc}
+.receipt-grand{display:flex;justify-content:space-between;padding:16px 0;border-top:2px solid var(--green);font-size:19px;color:var(--green)}
+.receipt-note{background:#f4f0e7;padding:10px;border-radius:8px}.receipt-thanks{text-align:center;margin:26px 0 12px;font:italic 15px Georgia;color:#526e5a}
+.receipt-foot{text-align:center;font-size:9px;letter-spacing:2px;color:#7a8f74}.receipt-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:15px}
+@media(max-width:650px){.sales-hero{align-items:flex-start;flex-direction:column;padding:19px}.sales-kpis{grid-template-columns:1fr}.receipt-paper{padding:17px}.receipt-actions button{flex:1}}
+
+
+.header-actions .sales-shortcut{background:#EDE7D9;color:#1F3D2E;border:1px solid #B7C3A7;padding:10px 17px;border-radius:28px;font-weight:750}
+.header-actions .sales-shortcut:hover{background:#fffaf0;transform:translateY(-1px)}
+@media(max-width:520px){.header-actions{width:100%;justify-content:space-between}.header-actions .sales-shortcut{flex:1}}
+
+
+.inventory-heading{margin:2px 0 12px}.inventory-subnav{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 22px;padding:8px;background:#EAE7DD;border:1px solid var(--line);border-radius:16px}
+.inventory-subtab{background:transparent;color:#667267;border:1px solid transparent;border-radius:11px;padding:9px 15px}
+.inventory-subtab.active{background:var(--green);color:white;box-shadow:0 3px 10px #1F3D2E18}
+.inventory-subtab:hover{background:#fffefa;color:var(--green)}
+
+</style>
+</head>
+<body>
+<header><div class="brand"><div><h1>THE BLOOM HAVEN</h1><p id="tagline">BOTANICAL LIVING · TERRARIUM MANAGER</p></div></div><div class="header-actions"><button class="sales-shortcut" onclick="setTab('sales')">↗ <span id="salesShortcutLabel">Sales</span></button><select id="lang"><option value="en">English</option><option value="pt">Português</option></select><button class="secondary" id="exportBtn">Export data</button></div></header>
+<div class="shell">
+<nav id="nav"></nav>
+<main id="app"></main>
+<footer>THE BLOOM HAVEN · BOTANICAL LIVING · Data is saved in this browser on this device.</footer>
+</div>
+<div class="modal" id="modal"><div class="dialog"><div class="dialog-head"><h3 id="modalTitle"></h3><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const translations={
+en:{dashboard:"Dashboard",materials:"Materials",products:"Terrariums",production:"Production",produced:"Produced terrariums",sales:"Sales",suppliers:"Suppliers",overview:"Overview",stockValue:"Materials stock value",materialsCount:"Material types",finished:"Finished terrariums",salesTotal:"Sales recorded",recent:"Recent activity",low:"Low stock",name:"Name",category:"Category",quantity:"Quantity",unit:"Unit",cost:"Unit cost (€)",min:"Minimum stock",actions:"Actions",addMaterial:"Add material",addProduct:"Add terrarium",addSupplier:"Add supplier",addSale:"Record sale",produce:"Register production",noMaterials:"No materials yet. Add your first stock item.",noProducts:"No terrariums registered yet.",noSales:"No sales recorded yet.",noSuppliers:"No suppliers registered yet.",material:"Material",supplier:"Supplier",phone:"Contact / email",save:"Save",cancel:"Cancel",edit:"Edit",delete:"Delete",stock:"In stock",status:"Status",available:"Available",lowStock:"Low stock",type:"Type",plant:"Plant",container:"Glass container",substrate:"Substrate",decor:"Decoration",packaging:"Packaging",other:"Other",each:"each",g:"g",kg:"kg",ml:"ml",l:"L",bag:"bag",unitLabel:"unit",productName:"Terrarium name",sku:"SKU / code",price:"Selling price (€)",margin:"Target margin (%)",labour:"Labour cost (€)",recipe:"Recipe / materials used",choose:"Choose material",qtyUsed:"Qty used",addLine:"Add material line",costPrice:"Production cost",suggested:"Suggested price",grossProfit:"Gross profit per unit",marginActual:"Margin",unitsMade:"Units produced",date:"Date",record:"Record",units:"Units",customer:"Customer (optional)",salePrice:"Sale price (€)",total:"Total",noStock:"Not enough material stock",productionSuccess:"Production registered and stock updated.",saleSuccess:"Sale recorded and finished stock reduced.",confirmDelete:"Delete this record?",all:"All",inventory:"Inventory",pricing:"Pricing",noRecipe:"Add at least one material to the recipe.",removeIngredient:"Remove ingredient",reviewProduction:"Review production",productionPlan:"Production plan",needed:"Needed",remaining:"Remaining",shortage:"Shortage",productionCost:"Batch production cost",afterProduction:"Stock after production",confirmProduction:"Confirm and produce",selectProduct:"Select a terrarium",noMaterialsAvailable:"No materials available",usedInRecipes:"This material is used in one or more terrarium recipes. Deleting it will also remove it from those recipes. Continue?",recipeRemoved:"Ingredient removed from recipe.",exported:"Data exported as JSON.",dashboardDesc:"A simple overview of your terrarium business.",supplierName:"Supplier name",notes:"Notes",costHelp:"Use the purchase cost per selected unit.",stockHelp:"Production consumes materials based on each terrarium recipe.",demo:"No demo data is included. Add your own real stock to begin.",searchPlaceholder:"Search items...",filterCategory:"Filter by category",filterStatus:"Filter by stock status",allCategories:"All categories",allStatuses:"All statuses",inStock:"In stock",outStock:"Out of stock",clearFilters:"Clear filters",items:"items",typeClosed:"Closed terrarium",typeOpen:"Open terrarium",typeMini:"Mini terrarium",typeChristmas:"Christmas collection",typeOther:"Other",sortBy:"Sort by",ascending:"Ascending",descending:"Descending",totalSpentProduction:"Production spend",finishedStockValue:"Finished stock value",potentialRevenue:"Potential sales value",potentialProfit:"Potential gross profit",producedUnits:"Units produced",productionBatches:"Production batches",avgUnitCost:"Average unit cost",noProduced:"No terrariums produced yet",clickSort:"Click a column heading to sort"},
+pt:{dashboard:"Painel",materials:"Insumos",products:"Terrários",production:"Produção",produced:"Terrários produzidos",sales:"Vendas",suppliers:"Fornecedores",overview:"Visão geral",stockValue:"Valor do estoque de insumos",materialsCount:"Tipos de insumos",finished:"Terrários prontos",salesTotal:"Vendas registradas",recent:"Atividade recente",low:"Estoque baixo",name:"Nome",category:"Categoria",quantity:"Quantidade",unit:"Unidade",cost:"Custo unitário (€)",min:"Estoque mínimo",actions:"Ações",addMaterial:"Adicionar insumo",addProduct:"Adicionar terrário",addSupplier:"Adicionar fornecedor",addSale:"Registrar venda",produce:"Registrar produção",noMaterials:"Nenhum insumo cadastrado. Adicione seu primeiro item.",noProducts:"Nenhum terrário cadastrado.",noSales:"Nenhuma venda registrada.",noSuppliers:"Nenhum fornecedor cadastrado.",material:"Insumo",supplier:"Fornecedor",phone:"Contato / e-mail",save:"Salvar",cancel:"Cancelar",edit:"Editar",delete:"Excluir",stock:"Em estoque",status:"Status",available:"Disponível",lowStock:"Estoque baixo",type:"Tipo",plant:"Planta",container:"Recipiente de vidro",substrate:"Substrato",decor:"Decoração",packaging:"Embalagem",other:"Outro",each:"cada",g:"g",kg:"kg",ml:"ml",l:"L",bag:"saco",unitLabel:"unidade",productName:"Nome do terrário",sku:"SKU / código",price:"Preço de venda (€)",margin:"Margem desejada (%)",labour:"Custo de mão de obra (€)",recipe:"Receita / insumos utilizados",choose:"Escolha o insumo",qtyUsed:"Qtd. utilizada",addLine:"Adicionar insumo",costPrice:"Custo de produção",suggested:"Preço sugerido",grossProfit:"Lucro bruto por unidade",marginActual:"Margem",unitsMade:"Unidades produzidas",date:"Data",record:"Registrar",units:"Unidades",customer:"Cliente (opcional)",salePrice:"Preço de venda (€)",total:"Total",noStock:"Estoque insuficiente de insumos",productionSuccess:"Produção registrada e estoque atualizado.",saleSuccess:"Venda registrada e estoque de produtos reduzido.",confirmDelete:"Excluir este registro?",all:"Todos",inventory:"Estoque",pricing:"Precificação",noRecipe:"Adicione pelo menos um insumo à receita.",removeIngredient:"Remover insumo",reviewProduction:"Revisar produção",productionPlan:"Plano de produção",needed:"Necessário",remaining:"Restante",shortage:"Falta",productionCost:"Custo do lote",afterProduction:"Estoque após produção",confirmProduction:"Confirmar e produzir",selectProduct:"Selecione um terrário",noMaterialsAvailable:"Nenhum insumo disponível",usedInRecipes:"Este insumo é utilizado na receita de um ou mais terrários. Ao excluí-lo, ele também será removido dessas receitas. Deseja continuar?",recipeRemoved:"Insumo removido da receita.",exported:"Dados exportados em JSON.",dashboardDesc:"Uma visão simples do seu negócio de terrários.",supplierName:"Nome do fornecedor",notes:"Observações",costHelp:"Informe o custo de compra por unidade selecionada.",stockHelp:"A produção consome os insumos conforme a receita de cada terrário.",demo:"Não há dados demonstrativos. Cadastre seu estoque real para começar.",searchPlaceholder:"Buscar itens...",filterCategory:"Filtrar por categoria",filterStatus:"Filtrar por situação",allCategories:"Todas as categorias",allStatuses:"Todas as situações",inStock:"Em estoque",outStock:"Sem estoque",clearFilters:"Limpar filtros",items:"itens",typeClosed:"Terrário fechado",typeOpen:"Terrário aberto",typeMini:"Mini terrário",typeChristmas:"Coleção de Natal",typeOther:"Outros",sortBy:"Ordenar por",ascending:"Crescente",descending:"Decrescente",totalSpentProduction:"Gasto em produção",finishedStockValue:"Valor do estoque pronto",potentialRevenue:"Valor potencial de venda",potentialProfit:"Lucro bruto potencial",producedUnits:"Unidades produzidas",productionBatches:"Lotes produzidos",avgUnitCost:"Custo médio por unidade",noProduced:"Nenhum terrário produzido ainda",clickSort:"Clique no título da coluna para ordenar"}
+};
+let lang=localStorage.getItem('tm_lang')||'en';
+const starterData={materials:[
+{id:'m-range-carafe',name:'Glass Carafe With Cork 1000ml',cat:'container',qty:2,unit:'unit',cost:7.50,min:1,supplier:'The Range',purchaseDate:'2026-11-22'},
+{id:'m-range-jar',name:'Glass Storage Jar With Cork Lid 800ml',cat:'container',qty:2,unit:'unit',cost:5.00,min:1,supplier:'The Range',purchaseDate:'2026-11-22'},
+{id:'m-range-lantern',name:'Black Matte Lantern 41cm',cat:'decor',qty:1,unit:'unit',cost:15.60,min:1,supplier:'The Range',purchaseDate:'2026-11-22'},
+{id:'m-tiger-xl',name:'Jar Glass With Cork Lid XL',cat:'container',qty:2,unit:'unit',cost:3.15,min:1,supplier:'Flying Tiger',purchaseDate:'2026-11-22'},
+{id:'m-tiger-small',name:'Jar Glass With Cork Lid Small',cat:'container',qty:2,unit:'unit',cost:2.80,min:1,supplier:'Flying Tiger',purchaseDate:'2026-11-22'},
+{id:'m-tiger-tube',name:'Tube Glass For Spices With Cork',cat:'container',qty:6,unit:'unit',cost:0.70,min:2,supplier:'Flying Tiger',purchaseDate:'2026-11-22'},
+{id:'m-tiger-bag',name:'Shopping Bag Paper Medium',cat:'packaging',qty:1,unit:'unit',cost:0.50,min:2,supplier:'Flying Tiger',purchaseDate:'2026-11-22'},
+{id:'m-mixed-decor-1',name:'Mixed Nature Decor Piece A',cat:'decor',qty:1,unit:'unit',cost:2.76,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-mixed-decor-2',name:'Mixed Nature Decor Piece B',cat:'decor',qty:1,unit:'unit',cost:2.48,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-giftbag-small',name:'Giftbag 11.4x6.4x14cm',cat:'packaging',qty:4,unit:'unit',cost:0.84,min:1,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-giftbag-medium',name:'Giftbag 18x10x22cm',cat:'packaging',qty:3,unit:'unit',cost:1.18,min:1,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-giftbag-large',name:'Giftbag 26x15x32cm',cat:'packaging',qty:2,unit:'unit',cost:1.42,min:1,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-led-tree',name:'LED Tree 15x8.7cm',cat:'decor',qty:1,unit:'unit',cost:6.98,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-led-house',name:'LED Gingerbread House',cat:'decor',qty:1,unit:'unit',cost:4.58,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-mushroom',name:'Decor Mushroom 3.3cm',cat:'decor',qty:2,unit:'unit',cost:1.36,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-angel',name:'Ornament Angel 4.5cm',cat:'decor',qty:1,unit:'unit',cost:1.58,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-mini-tree',name:'Mini Porcelain Tree 6cm',cat:'decor',qty:5,unit:'unit',cost:1.42,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-manila-tag',name:'Manila Tag 10x5cm',cat:'packaging',qty:1,unit:'unit',cost:1.08,min:1,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'},
+{id:'m-battery',name:'LR44 Silver Battery',cat:'other',qty:2,unit:'unit',cost:4.48,min:0,supplier:'Supplier not legible on receipt',purchaseDate:'2026-11-22'}
+ ,
+{id:'m-tiger-card',name:'Card With Envelope Cake Eyes',cat:'packaging',qty:1,unit:'unit',cost:2.00,min:1,supplier:'Flying Tiger Copenhagen',purchaseDate:'2026-11-27'},
+{id:'m-tiger-large-2',name:'Jar Glass With Cork Lid Large (purchase 27 Nov)',cat:'container',qty:4,unit:'unit',cost:3.15,min:1,supplier:'Flying Tiger Copenhagen',purchaseDate:'2026-11-27'},
+{id:'m-tiger-small-2',name:'Jar Glass With Cork Lid Small (purchase 27 Nov)',cat:'container',qty:3,unit:'unit',cost:2.80,min:1,supplier:'Flying Tiger Copenhagen',purchaseDate:'2026-11-27'},
+{id:'m-tiger-tube-2',name:'Tube Glass For Spices With Cork (purchase 27 Nov)',cat:'container',qty:6,unit:'unit',cost:0.70,min:2,supplier:'Flying Tiger Copenhagen',purchaseDate:'2026-11-27'},
+{id:'m-tiger-lights',name:'Warm White LED Light Chain 330cm 30 LED',cat:'decor',qty:1,unit:'unit',cost:4.00,min:1,supplier:'Flying Tiger Copenhagen',purchaseDate:'2026-11-27'},
+{id:'m-lily',name:'Lily',cat:'plant',qty:2,unit:'unit',cost:4.00,min:1,supplier:'Not specified',purchaseDate:'2026-11-27'},
+{id:'m-cyclamen',name:'Cyclamen',cat:'plant',qty:8,unit:'unit',cost:2.00,min:2,supplier:'Not specified',purchaseDate:'2026-11-27'},
+{id:'m-fittonia-pink',name:'Fittonia Pink',cat:'plant',qty:20,unit:'unit',cost:1.00,min:3,supplier:'Not specified',purchaseDate:'2026-11-27'},
+{id:'m-fittonia-red',name:'Fittonia Red',cat:'plant',qty:20,unit:'unit',cost:1.00,min:3,supplier:'Not specified',purchaseDate:'2026-11-27'},
+{id:'m-fittonia-green',name:'Fittonia Green',cat:'plant',qty:20,unit:'unit',cost:1.00,min:3,supplier:'Not specified',purchaseDate:'2026-11-27'},
+{id:'m-hedera',name:'Hedera',cat:'plant',qty:20,unit:'unit',cost:1.00,min:3,supplier:'Not specified',purchaseDate:'2026-11-27'}
+],products:[],sales:[],suppliers:[{id:'s-range',name:'The Range',contact:'Limerick'},{id:'s-tiger',name:'Flying Tiger Copenhagen',contact:'Limerick'}],activity:[{msg:'Additional stock purchase registered — 27/11/2026 — €135.20',date:'27/11/2026'},{msg:'Opening stock imported from 3 receipts dated 22/11/2026 — total €105.18',date:'22/11/2026'}]};
+let db=JSON.parse(localStorage.getItem('terrarium_db')||JSON.stringify(starterData));
+if(!db.materials || db.materials.length===0){db=starterData;}
+/* Safe stock migration: add the 27 Nov purchase once, preserving existing local records. */
+const newPurchaseIds=['m-tiger-card','m-tiger-large-2','m-tiger-small-2','m-tiger-tube-2','m-tiger-lights','m-lily','m-cyclamen','m-fittonia-pink','m-fittonia-red','m-fittonia-green','m-hedera'];
+newPurchaseIds.forEach(id=>{if(!db.materials.some(m=>m.id===id)){const item=starterData.materials.find(m=>m.id===id);if(item)db.materials.push(item);}});
+if(!db.suppliers.some(x=>x.id==='s-tiger'))db.suppliers.push({id:'s-tiger',name:'Flying Tiger Copenhagen',contact:'Limerick'});
+if(!db.activity.some(a=>String(a.msg).includes('27/11/2026') && String(a.msg).includes('€135.20'))){db.activity.unshift({msg:'Additional stock purchase registered — 27/11/2026 — €135.20',date:'27/11/2026'});}
+localStorage.setItem('terrarium_db',JSON.stringify(db));
+let tab='dashboard', inventorySection='materials', recipeLines=[];
+const t=k=>translations[lang][k]||k, money=n=>'€'+Number(n||0).toFixed(2), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function persist(){localStorage.setItem('terrarium_db',JSON.stringify(db))}
+function addActivity(msg){db.activity.unshift({msg,date:new Date().toLocaleString()});db.activity=db.activity.slice(0,8)}
+function nav(){let items=['dashboard','inventory','sales','suppliers'];$('#nav').innerHTML=items.map(x=>`<button class="tab ${tab===x?'active':''}" onclick="setTab('${x}')">${t(x)}</button>`).join('')}
+function setTab(x){tab=x;render()}
+function setInventorySection(x){inventorySection=x;render()}
+function inventoryPage(){let sections=[['materials',t('materials'),'package'],['products',t('products'),'sprout'],['production',t('production'),'factory'],['produced',t('produced'),'boxes']];let content=inventorySection==='materials'?materialsPage():inventorySection==='products'?productsPage():inventorySection==='production'?productionPage():producedPage();return `<div class="inventory-heading"><div><div class="eyebrow">THE BLOOM HAVEN · BOTANICAL LIVING</div><h2>${t('inventory')}</h2><p class="sub">${lang==='pt'?'Gestão de materiais, terrários e produção num só lugar.':'Manage materials, terrariums and production in one place.'}</p></div></div><div class="inventory-subnav">${sections.map(([id,label,ico])=>`<button class="inventory-subtab ${inventorySection===id?'active':''}" onclick="setInventorySection('${id}')">${label}</button>`).join('')}</div>${content}`}
+function render(){nav();let el=$('#app');if(tab==='dashboard')el.innerHTML=dashboard();if(tab==='inventory')el.innerHTML=inventoryPage();if(tab==='sales')el.innerHTML=salesPage();if(tab==='suppliers')el.innerHTML=suppliersPage()}
+function dashboard(){let value=db.materials.reduce((s,m)=>s+m.qty*m.cost,0),units=db.products.reduce((s,p)=>s+p.stock,0),sales=db.sales.reduce((s,x)=>s+x.qty*x.price,0),low=db.materials.filter(m=>m.qty<=m.min).length,lowRows=sortedList('low',db.materials.filter(m=>m.qty<=m.min),(m,k)=>({name:m.name,stock:m.qty,min:m.min}[k]));return `<h2>${t('overview')}</h2><p class="sub">${t('dashboardDesc')}</p><div class="cards"><div class="card"><div class="kpi-label">${t('stockValue')}</div><div class="kpi">${money(value)}</div><div class="kpi-note">${t('inventory')}</div></div><div class="card"><div class="kpi-label">${t('materialsCount')}</div><div class="kpi">${db.materials.length}</div><div class="kpi-note">${t('materials')}</div></div><div class="card"><div class="kpi-label">${t('finished')}</div><div class="kpi">${units}</div><div class="kpi-note">${db.products.length} ${t('products').toLowerCase()}</div></div><div class="card"><div class="kpi-label">${t('salesTotal')}</div><div class="kpi">${money(sales)}</div><div class="kpi-note">${db.sales.length} ${t('sales').toLowerCase()}</div></div></div><div class="grid2"><section class="panel"><div class="panel-head"><h3>${t('low')}</h3><button class="secondary small" onclick="setTab('materials')">${t('materials')}</button></div>${low?`<table><tr>${listHead('low',t('name'),'name')}${listHead('low',t('stock'),'stock')}${listHead('low',t('min'),'min')}</tr>${lowRows.map(m=>`<tr><td>${esc(m.name)}</td><td>${m.qty} ${esc(m.unit)}</td><td>${m.min}</td></tr>`).join('')}</table>`:`<div class="empty">✓ ${t('available')}</div>`}</section><section class="panel"><h3>${t('recent')}</h3>${db.activity.length?db.activity.map(a=>`<p style="border-bottom:1px solid var(--line);padding:7px 0;margin:0"><b>${esc(a.msg)}</b><br><small style="color:var(--muted)">${esc(a.date)}</small></p>`).join(''):`<div class="empty">${t('demo')}</div>`}</section></div>`}
+const listSort={materials:{key:'name',dir:'asc'},products:{key:'name',dir:'asc'},produced:{key:'name',dir:'asc'},batches:{key:'date',dir:'desc'},sales:{key:'date',dir:'desc'},suppliers:{key:'name',dir:'asc'},low:{key:'name',dir:'asc'}};
+function sortList(list,key){let s=listSort[list];if(!s)return;if(s.key===key)s.dir=s.dir==='asc'?'desc':'asc';else{s.key=key;s.dir='asc'}render()}
+function sortedList(list,items,getter){let s=listSort[list];if(!s)return [...items];return [...items].sort((a,b)=>{let x=getter(a,s.key),y=getter(b,s.key);let c=typeof x==='number'&&typeof y==='number'?x-y:String(x??'').localeCompare(String(y??''),undefined,{numeric:true,sensitivity:'base'});return s.dir==='asc'?c:-c})}
+function listHead(list,label,key){let s=listSort[list];return `<th><button class="sort-head" onclick="sortList('${list}','${key}')">${label} ${s.key===key?(s.dir==='asc'?'↑':'↓'):'↕'}</button></th>`}
+let materialCategoryFilter='all',materialStatusFilter='all',materialSearch='';
+let productTypeFilter='all',productSearch='',productStatusFilter='all',productSortKey='name',productSortDir='asc';
+function sortProducts(key){if(productSortKey===key)productSortDir=productSortDir==='asc'?'desc':'asc';else{productSortKey=key;productSortDir='asc'}render()}
+function productSortValue(p,key){if(key==='category')return t('type'+(p.productType||'other').charAt(0).toUpperCase()+(p.productType||'other').slice(1));if(key==='cost')return productCost(p);if(key==='profit')return p.price-productCost(p);if(key==='stock')return p.stock;if(key==='price')return p.price;if(key==='sku')return p.sku||'';return p.name||''}
+function sortedProducts(items){return [...items].sort((a,b)=>{let x=productSortValue(a,productSortKey),y=productSortValue(b,productSortKey);let c=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y));return productSortDir==='asc'?c:-c})}
+function sortHead(label,key){return `<th><button class="sort-head" onclick="sortProducts('${key}')">${label} ${productSortKey===key?(productSortDir==='asc'?'↑':'↓'):'↕'}</button></th>`}
+
+function materialsPage(){
+let cats=['plant','container','substrate','decor','packaging','other'];
+let filtered=db.materials.filter(m=>(materialCategoryFilter==='all'||m.cat===materialCategoryFilter)&&(materialStatusFilter==='all'||(materialStatusFilter==='low'?m.qty<=m.min:materialStatusFilter==='out'?m.qty<=0:m.qty>m.min))&&(`${m.name} ${m.supplier||''}`).toLowerCase().includes(materialSearch.toLowerCase()));
+filtered=sortedList('materials',filtered,(m,k)=>({name:m.name,category:t(m.cat),quantity:m.qty,cost:m.cost,supplier:m.supplier||'',min:m.min,status:m.qty<=m.min?0:1}[k]));
+let tiles=cats.map(c=>({cat:c,count:db.materials.filter(m=>m.cat===c).length})).filter(x=>x.count>0);
+return `<div class="panel-head"><div><h2>${t('materials')}</h2><p class="sub">${t('stockHelp')}</p></div><button onclick="materialModal()">${t('addMaterial')}</button></div>
+<div class="category-grid"><button class="category-tile ${materialCategoryFilter==='all'?'active':''}" onclick="setMaterialCategory('all')"><b>${db.materials.length}</b><span>${t('allCategories')}</span></button>${tiles.map(x=>`<button class="category-tile ${materialCategoryFilter===x.cat?'active':''}" onclick="setMaterialCategory('${x.cat}')"><b>${x.count}</b><span>${t(x.cat)}</span></button>`).join('')}</div>
+<div class="filterbar"><input placeholder="${t('searchPlaceholder')}" value="${esc(materialSearch)}" oninput="materialSearch=this.value;renderMaterialsOnly()"><select onchange="materialCategoryFilter=this.value;renderMaterialsOnly()"><option value="all">${t('allCategories')}</option>${cats.map(c=>`<option value="${c}" ${materialCategoryFilter===c?'selected':''}>${t(c)}</option>`).join('')}</select><select onchange="materialStatusFilter=this.value;renderMaterialsOnly()"><option value="all">${t('allStatuses')}</option><option value="ok" ${materialStatusFilter==='ok'?'selected':''}>${t('inStock')}</option><option value="low" ${materialStatusFilter==='low'?'selected':''}>${t('lowStock')}</option><option value="out" ${materialStatusFilter==='out'?'selected':''}>${t('outStock')}</option></select></div>
+<section class="panel"><div class="panel-head"><h3>${filtered.length} ${t('items')}</h3><button class="secondary small" onclick="materialCategoryFilter='all';materialStatusFilter='all';materialSearch='';render()">${t('clearFilters')}</button></div><div class="table-wrap"><table><tr>${listHead('materials',t('name'),'name')}${listHead('materials',t('category'),'category')}${listHead('materials',t('quantity'),'quantity')}${listHead('materials',t('cost'),'cost')}${listHead('materials',t('supplier'),'supplier')}${listHead('materials',t('min'),'min')}${listHead('materials',t('status'),'status')}<th></th></tr>${filtered.length?filtered.map(m=>`<tr><td><b>${esc(m.name)}</b></td><td>${t(m.cat)}</td><td>${m.qty} ${esc(m.unit)}</td><td>${money(m.cost)}</td><td>${esc(m.supplier||'—')}</td><td>${m.min}</td><td><span class="pill ${m.qty<=m.min?'low':''}">${m.qty<=m.min?t('lowStock'):t('available')}</span></td><td><div style="display:flex;gap:5px"><button class="secondary small" onclick="editMaterial('${m.id}')">${t('edit')}</button><button class="danger small" onclick="del('materials','${m.id}')">${t('delete')}</button></div></td></tr>`).join(''):`<tr><td colspan="8" class="empty">${t('noMaterials')}</td></tr>`}</table></div></section>`
+}
+function setMaterialCategory(cat){materialCategoryFilter=cat;render()}
+function renderMaterialsOnly(){let el=$('#app');if(el&&tab==='materials')el.innerHTML=materialsPage()}
+function productsPage(){
+let types=['closed','open','mini','christmas','other'];
+let filtered=db.products.filter(p=>(productTypeFilter==='all'||(p.productType||'other')===productTypeFilter)&&(productStatusFilter==='all'||(productStatusFilter==='available'?p.stock>0:p.stock<=0))&&(`${p.name} ${p.sku||''}`).toLowerCase().includes(productSearch.toLowerCase()));
+filtered=sortedProducts(filtered);
+let counts=types.map(x=>({type:x,count:db.products.filter(p=>(p.productType||'other')===x).length})).filter(x=>x.count>0);
+return `<div class="panel-head"><div><h2>${t('products')}</h2><p class="sub">${t('pricing')} · ${t('costPrice')} · ${t('margin')}</p></div><button onclick="productModal()">${t('addProduct')}</button></div>
+<div class="category-grid"><button class="category-tile ${productTypeFilter==='all'?'active':''}" onclick="setProductType('all')"><b>${db.products.length}</b><span>${t('allCategories')}</span></button>${counts.map(x=>`<button class="category-tile ${productTypeFilter===x.type?'active':''}" onclick="setProductType('${x.type}')"><b>${x.count}</b><span>${t('type'+x.type.charAt(0).toUpperCase()+x.type.slice(1))}</span></button>`).join('')}</div>
+<div class="filterbar"><input placeholder="${t('searchPlaceholder')}" value="${esc(productSearch)}" oninput="productSearch=this.value;renderProductsOnly()"><select onchange="productTypeFilter=this.value;renderProductsOnly()"><option value="all">${t('allCategories')}</option>${types.map(x=>`<option value="${x}" ${productTypeFilter===x?'selected':''}>${t('type'+x.charAt(0).toUpperCase()+x.slice(1))}</option>`).join('')}</select><select onchange="productStatusFilter=this.value;renderProductsOnly()"><option value="all">${t('allStatuses')}</option><option value="available" ${productStatusFilter==='available'?'selected':''}>${t('inStock')}</option><option value="empty" ${productStatusFilter==='empty'?'selected':''}>${t('outStock')}</option></select></div>
+<section class="panel"><div class="panel-head"><h3>${filtered.length} ${t('items')}</h3><button class="secondary small" onclick="productTypeFilter='all';productSearch='';productStatusFilter='all';render()">${t('clearFilters')}</button></div><div class="table-wrap"><table><tr>${sortHead(t('name'),'name')}${sortHead(t('category'),'category')}${sortHead(t('sku'),'sku')}${sortHead(t('stock'),'stock')}${sortHead(t('costPrice'),'cost')}${sortHead(t('price'),'price')}${sortHead(t('grossProfit'),'profit')}<th></th></tr>${filtered.length?filtered.map(p=>`<tr><td><b>${esc(p.name)}</b></td><td>${t('type'+(p.productType||'other').charAt(0).toUpperCase()+(p.productType||'other').slice(1))}</td><td>${esc(p.sku||'—')}</td><td>${p.stock}</td><td>${money(productCost(p))}</td><td>${money(p.price)}</td><td>${money(p.price-productCost(p))}</td><td><div style="display:flex;gap:5px"><button class="secondary small" onclick="editProduct('${p.id}')">${t('edit')}</button><button class="danger small" onclick="del('products','${p.id}')">${t('delete')}</button></div></td></tr>`).join(''):`<tr><td colspan="8" class="empty">${t('noProducts')}</td></tr>`}</table></div></section>`
+}
+function setProductType(type){productTypeFilter=type;render()}
+function renderProductsOnly(){let el=$('#app');if(el&&tab==='products')el.innerHTML=productsPage()}
+function productCost(p){return p.recipe.reduce((s,l)=>{let m=db.materials.find(x=>x.id===l.id);return s+(m?m.cost*l.qty:0)},0)+p.labour}
+function productionPage(){
+let options=db.products.map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.stock} ${t('available').toLowerCase()}</option>`).join('');
+return `<h2>${t('production')}</h2><p class="sub">${t('stockHelp')}</p>
+<section class="panel"><div class="panel-head"><h3>${t('productionPlan')}</h3><span class="pill">${db.products.length} ${t('products').toLowerCase()}</span></div>
+${db.products.length?`<div class="formgrid"><div class="field"><label>${t('selectProduct')}</label><select id="prodSelect" onchange="previewProduction()">${options}</select></div><div class="field"><label>${t('unitsMade')}</label><input id="prodQty" type="number" min="1" step="1" value="1" oninput="previewProduction()"></div></div><div id="productionPreview" class="production-preview"></div><div class="actions"><button id="reviewProductionBtn" onclick="reviewProduction()">${t('reviewProduction')}</button></div>`:`<div class="empty">${t('noProducts')} · ${t('addProduct')}</div>`}
+</section>
+<section class="panel"><h3>${t('recent')} · ${t('production')}</h3>${(db.productionHistory||[]).length?(db.productionHistory||[]).slice(0,10).map(x=>`<div style="display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:9px 0"><span><b>${esc(x.product)}</b><br><small style="color:var(--muted)">${esc(x.date)}</small></span><b>+${x.qty} ${t('units').toLowerCase()}</b></div>`).join(''):`<div class="empty">${t('demo')}</div>`}</section>
+</section>`;
+}
+function getProductionPlan(){
+let p=db.products.find(x=>x.id===$('#prodSelect')?.value),qty=Math.floor(+$('input#prodQty')?.value||1);
+if(!p||qty<1)return null;
+let lines=(p.recipe||[]).map(l=>{let m=db.materials.find(x=>x.id===l.id),needed=l.qty*qty,available=m?m.qty:0;return {id:l.id,name:m?.name||'Missing material',unit:m?.unit||'unit',needed,available,remaining:available-needed,cost:m?.cost||0,ok:!!m&&available>=needed}});
+let ok=lines.length>0&&lines.every(x=>x.ok);
+let cost=lines.reduce((sum,x)=>sum+x.needed*x.cost,0)+(p.labour||0)*qty;
+return {p,qty,lines,ok,cost};
+}
+function previewProduction(){
+let box=$('#productionPreview');if(!box)return;let plan=getProductionPlan();
+if(!plan){box.innerHTML=`<div class="empty">${t('selectProduct')}</div>`;return}
+box.innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><div><b>${esc(plan.p.name)}</b><br><small style="color:var(--muted)">${t('stock')}: ${plan.p.stock} · ${t('unitsMade')}: ${plan.qty}</small></div><div><b>${t('productionCost')}</b><br><strong>${money(plan.cost)}</strong></div></div>
+<table><tr><th>${t('material')}</th><th>${t('needed')}</th><th>${t('stock')}</th><th>${t('remaining')}</th><th>${t('status')}</th></tr>${plan.lines.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.needed} ${esc(x.unit)}</td><td>${x.available} ${esc(x.unit)}</td><td>${x.remaining>=0?x.remaining:0} ${esc(x.unit)}</td><td class="${x.ok?'status-ok':'status-bad'}">${x.ok?t('available'):t('shortage')+': '+Math.max(0,x.needed-x.available)}</td></tr>`).join('')}</table>
+<div class="notice">${t('afterProduction')}: <b>${plan.p.stock+plan.qty}</b> ${t('units').toLowerCase()} · ${plan.ok?t('available'):t('noStock')}</div>`;
+let btn=$('#reviewProductionBtn');if(btn)btn.disabled=!plan.ok;
+}
+function reviewProduction(){
+let plan=getProductionPlan();if(!plan)return;
+if(!plan.ok){alert(t('noStock'));return}
+openModal(t('reviewProduction'),`<div class="notice"><b>${esc(plan.p.name)}</b><br>${t('unitsMade')}: ${plan.qty}<br>${t('productionCost')}: <b>${money(plan.cost)}</b></div>
+<h3 style="margin-top:16px">${t('material')} · ${t('needed')}</h3>
+<table><tr><th>${t('material')}</th><th>${t('needed')}</th><th>${t('remaining')}</th></tr>${plan.lines.map(x=>`<tr><td>${esc(x.name)}</td><td>${x.needed} ${esc(x.unit)}</td><td>${x.remaining} ${esc(x.unit)}</td></tr>`).join('')}</table>
+<p class="sub">${t('afterProduction')}: ${plan.p.stock+plan.qty} ${t('units').toLowerCase()}</p>
+<div class="actions"><button class="secondary" onclick="closeModal()">${t('cancel')}</button><button onclick="makeProduction('${plan.p.id}',${plan.qty})">${t('confirmProduction')}</button></div>`);
+}
+function resetProduction(){
+const message=lang==='pt'
+?'Tem certeza? Isso apagará o histórico de produção e zerará o estoque de terrários prontos. Materiais, receitas, fornecedores e vendas serão preservados. Esta ação não pode ser desfeita.'
+:'Are you sure? This will clear production history and set finished terrarium stock to zero. Materials, recipes, suppliers and sales will be preserved. This cannot be undone.';
+if(!confirm(message))return;
+db.productionHistory=[];
+db.products.forEach(p=>{p.stock=0});
+addActivity(lang==='pt'?'Produção resetada':'Production reset');
+persist();render();
+}
+function producedPage(){
+let history=db.productionHistory||[];
+let totals=history.reduce((a,x)=>{a.units+=x.qty||0;a.spent+=x.cost||0;a.batches++;return a},{units:0,spent:0,batches:0});
+let stockUnits=db.products.reduce((a,p)=>a+(p.stock||0),0);
+let stockCost=0,potentialSales=0,productRows=[];
+db.products.forEach(p=>{
+let batches=history.filter(h=>h.productId===p.id);
+let made=batches.reduce((a,h)=>a+(h.qty||0),0),spent=batches.reduce((a,h)=>a+(h.cost||0),0);
+let avg=made>0?spent/made:productCost(p);
+let value=avg*(p.stock||0),salesValue=(p.stock||0)*(p.price||0),profit=salesValue-value;
+stockCost+=value;potentialSales+=salesValue;
+if(made>0||p.stock>0)productRows.push({p,made,avg,value,salesValue,profit});
+});
+let potentialProfit=potentialSales-stockCost;productRows=sortedList('produced',productRows,(x,k)=>({name:x.p.name,made:x.made,stock:x.p.stock||0,avg:x.avg,value:x.value,salesValue:x.salesValue,profit:x.profit}[k]));history=sortedList('batches',history,(h,k)=>({date:h.date,product:h.product,qty:h.qty,cost:h.cost||0,avg:(h.cost||0)/(h.qty||1)}[k]));
+return `<div class="panel-head"><div><h2>${t('produced')}</h2><p class="sub">${t('production')} · ${t('finished')}</p></div><button class="danger" onclick="resetProduction()">${lang==='pt'?'Resetar produção':'Reset production'}</button></div>
+<div class="metric-grid">
+<div class="card"><div class="kpi-label">${t('totalSpentProduction')}</div><div class="kpi">${money(totals.spent)}</div><div class="kpi-note">${totals.batches} ${t('productionBatches').toLowerCase()}</div></div>
+<div class="card"><div class="kpi-label">${t('producedUnits')}</div><div class="kpi">${totals.units}</div><div class="kpi-note">${t('products')}</div></div>
+<div class="card"><div class="kpi-label">${t('finishedStockValue')}</div><div class="kpi">${money(stockCost)}</div><div class="kpi-note">${stockUnits} ${t('units').toLowerCase()} ${t('inStock').toLowerCase()}</div></div>
+<div class="card"><div class="kpi-label">${t('potentialRevenue')}</div><div class="kpi">${money(potentialSales)}</div><div class="kpi-note">${t('price')}</div></div>
+<div class="card"><div class="kpi-label">${t('potentialProfit')}</div><div class="kpi">${money(potentialProfit)}</div><div class="kpi-note">${t('grossProfit')}</div></div>
+</div>
+<section class="panel"><div class="panel-head"><h3>${t('finished')} · ${t('inventory')}</h3><span class="pill">${stockUnits} ${t('units').toLowerCase()}</span></div>
+<div class="table-wrap"><table><tr>${listHead('produced',t('name'),'name')}${listHead('produced',t('producedUnits'),'made')}${listHead('produced',t('stock'),'stock')}${listHead('produced',t('avgUnitCost'),'avg')}${listHead('produced',t('finishedStockValue'),'value')}${listHead('produced',t('potentialRevenue'),'salesValue')}${listHead('produced',t('potentialProfit'),'profit')}<th>${t('actions')}</th></tr>
+${productRows.length?productRows.map(x=>`<tr><td><b>${esc(x.p.name)}</b></td><td>${x.made}</td><td>${x.p.stock||0}</td><td>${money(x.avg)}</td><td>${money(x.value)}</td><td>${money(x.salesValue)}</td><td><b>${money(x.profit)}</b></td><td><button class="secondary small" onclick="editProduct('${x.p.id}')">${t('edit')}</button></td></tr>`).join(''):`<tr><td colspan="8" class="empty">${t('noProduced')}</td></tr>`}
+</table></div></section>
+<section class="panel"><div class="panel-head"><h3>${t('productionBatches')}</h3><span class="pill">${history.length}</span></div>
+<div class="table-wrap"><table><tr>${listHead('batches',t('date'),'date')}${listHead('batches',t('productName'),'product')}${listHead('batches',t('unitsMade'),'qty')}${listHead('batches',t('productionCost'),'cost')}${listHead('batches',t('avgUnitCost'),'avg')}</tr>
+${history.length?history.map(h=>`<tr><td>${esc(h.date)}</td><td><b>${esc(h.product)}</b></td><td>${h.qty}</td><td>${money(h.cost)}</td><td>${money((h.cost||0)/(h.qty||1))}</td></tr>`).join(''):`<tr><td colspan="5" class="empty">${t('noProduced')}</td></tr>`}
+</table></div></section>`;
+}
+function salesPage(){
+let rows=sortedList('sales',db.sales,(x,k)=>({date:x.date,receipt:x.receiptNo||'',product:x.product,customer:x.customer||'',qty:x.qty,price:x.price,total:x.total??Math.max(0,x.qty*x.price-(x.discount||0))}[k]));
+let total=db.sales.reduce((a,x)=>a+(x.total??x.qty*x.price-(x.discount||0)),0),units=db.sales.reduce((a,x)=>a+x.qty,0);
+return `<div class="sales-hero"><div><div class="eyebrow">THE BLOOM HAVEN · BOTANICAL LIVING</div><h2>${t('sales')}</h2><p class="sub">${lang==='pt'?'Registre uma venda, gere um recibo elegante e compartilhe com o cliente.':'Record a sale, create an elegant receipt and share it with your customer.'}</p></div><button class="sales-primary" onclick="saleModal()">＋ ${lang==='pt'?'Nova venda':'New sale'}</button></div>
+<div class="sales-kpis"><div class="sales-kpi"><span>${lang==='pt'?'Vendas registadas':'Sales recorded'}</span><strong>${db.sales.length}</strong></div><div class="sales-kpi"><span>${lang==='pt'?'Unidades vendidas':'Units sold'}</span><strong>${units}</strong></div><div class="sales-kpi"><span>${lang==='pt'?'Receita total':'Total revenue'}</span><strong>${money(total)}</strong></div></div>
+<section class="panel sales-list"><div class="panel-head"><div><h3>${lang==='pt'?'Histórico de vendas':'Sales history'}</h3><span class="sales-hint">${lang==='pt'?'Selecione um recibo para imprimir ou compartilhar.':'Open a receipt to print or share it.'}</span></div><span class="pill">${db.sales.length} ${t('items')}</span></div>
+<div class="table-wrap"><table><tr>${listHead('sales',t('date'),'date')}${listHead('sales',lang==='pt'?'Recibo':'Receipt','receipt')}${listHead('sales',t('productName'),'product')}${listHead('sales',t('customer'),'customer')}${listHead('sales',t('units'),'qty')}${listHead('sales',t('total'),'total')}<th>${t('actions')}</th></tr>
+${db.sales.length?rows.map(x=>`<tr><td>${esc(x.date)}</td><td><span class="receipt-code">${esc(x.receiptNo||'—')}</span></td><td><b>${esc(x.product)}</b></td><td>${esc(x.customer||'—')}</td><td>${x.qty}</td><td><b>${money(x.qty*x.price)}</b></td><td><button class="secondary small" onclick="viewReceipt('${x.id}')">${lang==='pt'?'Ver recibo':'View receipt'}</button></td></tr>`).join(''):`<tr><td colspan="7" class="empty">${t('noSales')}</td></tr>`}
+</table></div></section>`;
+}
+function saleModal(){
+let opts=db.products.filter(p=>p.stock>0).map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.stock} ${lang==='pt'?'em estoque':'in stock'} · ${money(p.price)}</option>`).join('');
+if(!opts){openModal(t('addSale'),`<p class="notice">${lang==='pt'?'Não há terrários prontos em estoque. Registre uma produção antes de vender.':'No finished terrariums in stock. Register production before making a sale.'}</p>`);return}
+openModal(lang==='pt'?'Nova venda':'New sale',`<form onsubmit="saveSale(event)">
+<div class="sale-form-section"><div class="sale-step">01</div><div><h3>${lang==='pt'?'Produto e pagamento':'Product & payment'}</h3><p class="sales-hint">${lang==='pt'?'Escolha o terrário e confirme os valores.':'Choose the terrarium and confirm the amount.'}</p></div></div>
+<div class="formgrid"><div class="field full"><label>${t('productName')}</label><select name="product" required>${opts}</select></div><div class="field"><label>${t('units')}</label><input name="qty" type="number" min="1" step="1" value="1" required></div><div class="field"><label>${t('salePrice')}</label><input name="price" type="number" min="0" step=".01" required></div><div class="field"><label>${lang==='pt'?'Forma de pagamento':'Payment method'}</label><select name="payment"><option>Card</option><option>Cash</option><option>Revolut</option><option>Bank transfer</option><option>Other</option></select></div><div class="field"><label>${lang==='pt'?'Desconto (€)':'Discount (€)'}</label><input name="discount" type="number" min="0" step=".01" value="0"></div></div>
+<div class="sale-form-section" style="margin-top:22px"><div class="sale-step">02</div><div><h3>${lang==='pt'?'Dados do cliente':'Customer details'}</h3><p class="sales-hint">${lang==='pt'?'Para personalizar e enviar o recibo.':'To personalise and send the receipt.'}</p></div></div>
+<div class="formgrid"><div class="field"><label>${lang==='pt'?'Nome do cliente':'Customer name'}</label><input name="customer" placeholder="${lang==='pt'?'Nome (opcional)':'Name (optional)'}"></div><div class="field"><label>Email</label><input name="email" type="email" placeholder="customer@email.com"></div><div class="field"><label>${lang==='pt'?'Telefone (com indicativo)':'Phone (with country code)'}</label><input name="phone" type="tel" placeholder="+353..."></div><div class="field"><label>${lang==='pt'?'Observação no recibo':'Receipt note'}</label><input name="notes" placeholder="${lang==='pt'?'Mensagem opcional':'Optional message'}"></div></div>
+<div class="sale-total-preview"><span>${lang==='pt'?'Total da venda':'Sale total'}</span><strong id="saleTotalPreview">—</strong></div>
+<div class="actions"><button type="button" class="secondary" onclick="closeModal()">${t('cancel')}</button><button class="sales-primary">${lang==='pt'?'Concluir venda e gerar recibo':'Complete sale & create receipt'}</button></div></form>`);
+let form=$('#modalBody form'),sel=form.querySelector('[name=product]'),price=form.querySelector('[name=price]'),qty=form.querySelector('[name=qty]'),discount=form.querySelector('[name=discount]');
+function update(){let p=db.products.find(x=>x.id===sel.value);if(p&&price.dataset.touched!=='1')price.value=p.price;$('#saleTotalPreview').textContent=money(Math.max(0,(+price.value||0)*(+qty.value||0)-(+discount.value||0)))}
+sel.addEventListener('change',()=>{price.dataset.touched='';update()});price.addEventListener('input',()=>{price.dataset.touched='1';update()});[qty,discount].forEach(x=>x.addEventListener('input',update));update();
+}
+function saveSale(e){
+e.preventDefault();let f=new FormData(e.target),p=db.products.find(x=>x.id===f.get('product')),qty=Math.floor(+f.get('qty')),price=+f.get('price'),discount=Math.max(0,+f.get('discount')||0);
+if(!p||qty<1||p.stock<qty){alert(t('noStock'));return}
+let gross=qty*price,total=Math.max(0,gross-discount);
+p.stock-=qty;
+let receiptNo='TBH-'+new Date().toISOString().slice(2,10).replace(/-/g,'')+'-'+String((db.sales.length||0)+1).padStart(3,'0');
+let sale={id:crypto.randomUUID(),receiptNo,date:new Date().toLocaleString(),product:p.name,productId:p.id,qty,price,discount,total,customer:f.get('customer'),email:f.get('email'),phone:f.get('phone'),notes:f.get('notes'),payment:f.get('payment')};
+db.sales.unshift(sale);addActivity('Sale: '+qty+' × '+p.name);persist();closeModal();render();viewReceipt(sale.id);
+}
+function receiptMarkup(s){
+let total=s.total??Math.max(0,s.qty*s.price-(s.discount||0));
+return `<div class="receipt-paper"><div class="receipt-brand"><div><div class="receipt-brand-name">THE BLOOM HAVEN</div><div class="receipt-brand-sub">BOTANICAL LIVING</div></div></div><div class="receipt-rule"></div><div class="receipt-meta"><span>${lang==='pt'?'RECIBO':'RECEIPT'}</span><b>${esc(s.receiptNo||'')}</b></div><div class="receipt-meta"><span>${lang==='pt'?'Data':'Date'}</span><span>${esc(s.date||'')}</span></div><div class="receipt-meta"><span>${lang==='pt'?'Cliente':'Customer'}</span><span>${esc(s.customer||'—')}</span></div><div class="receipt-meta"><span>${lang==='pt'?'Pagamento':'Payment'}</span><span>${esc(s.payment||'—')}</span></div><table class="receipt-table"><tr><th>${lang==='pt'?'Produto':'Item'}</th><th>${lang==='pt'?'Qtd.':'Qty'}</th><th>${lang==='pt'?'Preço':'Price'}</th></tr><tr><td>${esc(s.product)}</td><td>${s.qty}</td><td>${money(s.price)}</td></tr></table><div class="receipt-meta"><span>${lang==='pt'?'Subtotal':'Subtotal'}</span><span>${money(s.qty*s.price)}</span></div>${s.discount?`<div class="receipt-meta"><span>${lang==='pt'?'Desconto':'Discount'}</span><span>−${money(s.discount)}</span></div>`:''}<div class="receipt-grand"><span>TOTAL</span><strong>${money(total)}</strong></div>${s.notes?`<p class="receipt-note">${esc(s.notes)}</p>`:''}<div class="receipt-thanks">${lang==='pt'?'Obrigada por apoiar o nosso pequeno mundo botânico.':'Thank you for supporting our little botanical world.'}</div><div class="receipt-foot">THE BLOOM HAVEN · BOTANICAL LIVING</div></div>`;
+}
+function viewReceipt(id){
+let s=db.sales.find(x=>x.id===id);if(!s)return;
+openModal(lang==='pt'?'Recibo do cliente':'Customer receipt',`${receiptMarkup(s)}<div class="receipt-actions"><button onclick="printReceipt('${s.id}')">${lang==='pt'?'Imprimir / Guardar PDF':'Print / Save PDF'}</button><button class="secondary" onclick="emailReceipt('${s.id}')">Email</button><button class="secondary" onclick="whatsappReceipt('${s.id}')">WhatsApp</button></div>`);
+}
+function receiptText(s){return `THE BLOOM HAVEN — BOTANICAL LIVING\n${lang==='pt'?'RECIBO':'RECEIPT'} ${s.receiptNo||''}\n${lang==='pt'?'Data':'Date'}: ${s.date}\n${lang==='pt'?'Cliente':'Customer'}: ${s.customer||'—'}\n${s.product} × ${s.qty}\n${lang==='pt'?'Preço unitário':'Unit price'}: ${money(s.price)}\n${lang==='pt'?'Desconto':'Discount'}: ${money(s.discount||0)}\nTOTAL: ${money(s.total??s.qty*s.price)}\n${lang==='pt'?'Pagamento':'Payment'}: ${s.payment||'—'}\n${s.notes||''}\nTHE BLOOM HAVEN · BOTANICAL LIVING`;}
+function emailReceipt(id){let s=db.sales.find(x=>x.id===id);if(!s)return;if(!s.email){alert(lang==='pt'?'Este cliente não tem email registado.':'This customer has no email address saved.');return}let subject=encodeURIComponent(`THE BLOOM HAVEN · Receipt ${s.receiptNo||''}`),body=encodeURIComponent(receiptText(s));location.href=`mailto:${encodeURIComponent(s.email)}?subject=${subject}&body=${body}`}
+function whatsappReceipt(id){let s=db.sales.find(x=>x.id===id);if(!s)return;if(!s.phone){alert(lang==='pt'?'Este cliente não tem telefone registado.':'This customer has no phone number saved.');return}let phone=s.phone.replace(/\D/g,'');window.open(`https://wa.me/${phone}?text=${encodeURIComponent(receiptText(s))}`,'_blank')}
+function printReceipt(id){let s=db.sales.find(x=>x.id===id);if(!s)return;let w=window.open('','_blank');if(!w){alert(lang==='pt'?'Permita pop-ups para imprimir o recibo.':'Allow pop-ups to print the receipt.');return}w.document.write(`<!doctype html><html><head><title>${s.receiptNo||'Receipt'}</title><meta charset="utf-8"><style>body{font:14px Arial;color:#26352c;padding:24px}.receipt-paper{max-width:560px;margin:auto;padding:35px;border:1px solid #ddd}.receipt-brand{display:flex;gap:12px;align-items:center;margin-bottom:24px}.receipt-brand-name{font:20px Georgia;letter-spacing:1px;color:#1F3D2E}.receipt-brand-sub{font:10px Arial;letter-spacing:3px}.receipt-rule{border-top:2px solid #1F3D2E;margin:15px 0}.receipt-meta{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #eee}.receipt-table{width:100%;margin:24px 0;border-collapse:collapse}.receipt-table td,.receipt-table th{text-align:left;padding:10px;border-bottom:1px solid #ddd}.receipt-grand{display:flex;justify-content:space-between;padding:17px 0;border-top:2px solid #1F3D2E;font-size:20px}.receipt-thanks{text-align:center;margin:35px 0 15px;font:italic 16px Georgia}.receipt-foot{text-align:center;font-size:10px;letter-spacing:2px}</style></head><body>${receiptMarkup(s)}<script>window.onload=()=>window.print()<\/script></body></html>`);w.document.close()}
+function suppliersPage(){let rows=sortedList('suppliers',db.suppliers,(x,k)=>({name:x.name,contact:x.contact||'',notes:x.notes||''}[k]));return `<div class="panel-head"><div><h2>${t('suppliers')}</h2><p class="sub">${t('supplier')}</p></div><button onclick="supplierModal()">${t('addSupplier')}</button></div><section class="panel"><table><tr>${listHead('suppliers',t('supplierName'),'name')}${listHead('suppliers',t('phone'),'contact')}${listHead('suppliers',t('notes'),'notes')}<th></th></tr>${db.suppliers.length?rows.map(s=>`<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.contact)}</td><td>${esc(s.notes)}</td><td><div style="display:flex;gap:5px"><button class="secondary small" onclick="editSupplier('${s.id}')">${t('edit')}</button><button class="danger small" onclick="del('suppliers','${s.id}')">${t('delete')}</button></div></td></tr>`).join(''):`<tr><td colspan="4" class="empty">${t('noSuppliers')}</td></tr>`}</table></section>`}
+function openModal(title,body){$('#modalTitle').textContent=title;$('#modalBody').innerHTML=body;$('#modal').classList.add('show')}
+function closeModal(){$('#modal').classList.remove('show')}
+function materialModal(){openMaterialForm(null)}
+function editMaterial(id){let m=db.materials.find(x=>x.id===id);if(m)openMaterialForm(m)}
+function openMaterialForm(m){
+let isEdit=!!m;
+openModal(isEdit?t('edit')+' · '+t('material'):t('addMaterial'),`<form onsubmit="saveMaterial(event)">
+<input type="hidden" name="id" value="${m?esc(m.id):''}">
+<div class="formgrid">
+<div class="field"><label>${t('name')}</label><input name="name" value="${m?esc(m.name):''}" required></div>
+<div class="field"><label>${t('category')}</label><select name="cat">${['plant','container','substrate','decor','packaging','other'].map(x=>`<option value="${x}" ${m&&m.cat===x?'selected':''}>${t(x)}</option>`).join('')}</select></div>
+<div class="field"><label>${t('quantity')}</label><input name="qty" type="number" min="0" step=".01" value="${m?m.qty:''}" required></div>
+<div class="field"><label>${t('unit')}</label><select name="unit">${['unit','g','kg','ml','l','bag'].map(x=>`<option value="${x}" ${m&&m.unit===x?'selected':''}>${t(x)}</option>`).join('')}</select></div>
+<div class="field"><label>${t('cost')}</label><input name="cost" type="number" min="0" step=".01" value="${m?m.cost:''}" required></div>
+<div class="field"><label>${t('min')}</label><input name="min" type="number" min="0" step=".01" value="${m?m.min:1}"></div>
+<div class="field full"><label>${t('supplier')}</label><input name="supplier" value="${m?esc(m.supplier||''):''}"></div>
+</div><div class="actions"><button type="button" class="secondary" onclick="closeModal()">${t('cancel')}</button><button>${t('save')}</button></div></form>`)
+}
+function saveMaterial(e){e.preventDefault();let f=new FormData(e.target),id=f.get('id'),data={name:f.get('name'),cat:f.get('cat'),qty:+f.get('qty'),unit:f.get('unit'),cost:+f.get('cost'),min:+f.get('min'),supplier:f.get('supplier')};
+if(id){let m=db.materials.find(x=>x.id===id);if(m)Object.assign(m,data);addActivity('Material updated: '+data.name)}
+else{db.materials.push({id:crypto.randomUUID(),...data});addActivity('Material added: '+data.name)}
+persist();closeModal();render()}
+let editingProductId=null;
+function productModal(){openProductForm(null)}
+function editProduct(id){let p=db.products.find(x=>x.id===id);if(p)openProductForm(p)}
+function openProductForm(p){
+editingProductId=p?p.id:null;recipeLines=p?JSON.parse(JSON.stringify(p.recipe||[])):[];
+let opts=db.materials.map(m=>`<option value="${m.id}">${esc(m.name)} (${money(m.cost)}/${esc(m.unit)})</option>`).join('');
+openModal((p?t('edit')+' · ':'')+t('addProduct'),`<form onsubmit="saveProduct(event)"><div class="formgrid">
+<div class="field"><label>${t('productName')}</label><input name="name" value="${p?esc(p.name):''}" required></div>
+<div class="field"><label>${t('sku')}</label><input name="sku" value="${p?esc(p.sku||''):''}"></div>
+<div class="field"><label>${t('category')}</label><select name="productType">${['closed','open','mini','christmas','other'].map(x=>`<option value="${x}" ${p&&(p.productType||'other')===x?'selected':''}>${t('type'+x.charAt(0).toUpperCase()+x.slice(1))}</option>`).join('')}</select></div>
+<div class="field"><label>${t('price')}</label><input name="price" type="number" min="0" step=".01" value="${p?p.price:''}" required></div>
+<div class="field"><label>${t('stock')}</label><input name="stock" type="number" min="0" step="1" value="${p?(p.stock||0):0}" required></div>
+<div class="field"><label>${t('labour')}</label><input name="labour" type="number" min="0" step=".01" value="${p?p.labour:0}"></div>
+<div class="field"><label>${t('margin')}</label><input name="margin" id="targetMargin" type="number" min="1" max="95" value="${p?p.margin||50:50}"></div>
+</div><div class="notice">${t('costHelp')}</div><h3 style="margin-top:18px">${t('recipe')}</h3>
+<div class="formgrid"><div class="field"><label>${t('material')}</label><select id="recipeMat">${opts}</select></div><div class="field"><label>${t('qtyUsed')}</label><input id="recipeQty" type="number" min=".01" step=".01" value="1"></div></div>
+<div class="actions" style="justify-content:flex-start"><button type="button" class="secondary" onclick="addRecipeLine()">${t('addLine')}</button></div>
+<div id="recipeList" class="notice"></div><div id="pricePreview" class="pricebox">${t('suggested')}: —</div>
+<div class="actions"><button type="button" class="secondary" onclick="closeModal()">${t('cancel')}</button><button>${t('save')}</button></div></form>`);
+updateRecipe();
+}
+function addRecipeLine(){let id=$('#recipeMat').value,qty=+$('#recipeQty').value;if(!id||qty<=0)return;let old=recipeLines.find(x=>x.id===id);if(old)old.qty+=qty;else recipeLines.push({id,qty});updateRecipe()}
+function updateRecipe(){let list=$('#recipeList');if(!list)return;list.innerHTML=recipeLines.length?recipeLines.map((l,i)=>{let m=db.materials.find(x=>x.id===l.id);return `<div class="recipe-row"><span><b>${esc(m?.name||'Missing material')}</b><br><small>${l.qty} ${esc(m?.unit||'unit')} × ${money(m?.cost||0)}</small></span><b>${money((m?.cost||0)*l.qty)}</b><button type="button" class="danger small" title="${t('removeIngredient')}" onclick="removeRecipeLine(${i})">✕</button></div>`}).join(''):`<div class="empty">${t('noRecipe')}</div>`;let cost=recipeLines.reduce((s,l)=>s+(db.materials.find(m=>m.id===l.id)?.cost||0)*l.qty,0)+(+document.querySelector('[name=labour]')?.value||0);let margin=+$('#targetMargin')?.value||50;if($('#pricePreview'))$('#pricePreview').innerHTML=`${t('costPrice')}: <b>${money(cost)}</b><br>${t('suggested')}: <strong>${money(cost/(1-margin/100))}</strong>`}
+function removeRecipeLine(index){recipeLines.splice(index,1);updateRecipe()}
+function saveProduct(e){e.preventDefault();if(!recipeLines.length){alert(t('noRecipe'));return}let f=new FormData(e.target),data={name:f.get('name'),sku:f.get('sku'),productType:f.get('productType')||'other',price:+f.get('price'),stock:Math.max(0,Math.floor(+f.get('stock')||0)),labour:+f.get('labour'),margin:+f.get('margin'),recipe:JSON.parse(JSON.stringify(recipeLines))};if(editingProductId){let p=db.products.find(x=>x.id===editingProductId);if(p)Object.assign(p,data);addActivity('Terrarium updated: '+data.name)}else{db.products.push({id:crypto.randomUUID(),...data,stock:0});addActivity('Terrarium created: '+data.name)}persist();closeModal();render()}
+function makeProduction(productId,quantity){
+let p=db.products.find(x=>x.id===productId),qty=Math.floor(+quantity);
+if(!p||qty<1)return;
+for(let l of p.recipe){let m=db.materials.find(x=>x.id===l.id);if(!m||m.qty<l.qty*qty){alert(t('noStock')+': '+(m?.name||''));closeModal();return}}
+let batchCost=0;
+p.recipe.forEach(l=>{let m=db.materials.find(x=>x.id===l.id);m.qty-=l.qty*qty;batchCost+=m.cost*l.qty*qty});
+batchCost+=(p.labour||0)*qty;
+p.stock+=qty;
+db.productionHistory=db.productionHistory||[];
+db.productionHistory.unshift({id:crypto.randomUUID(),product:p.name,productId:p.id,qty,cost:batchCost,date:new Date().toLocaleString()});
+addActivity('Produced '+qty+' × '+p.name);
+persist();closeModal();render();
+}
+function saleModal(){let opts=db.products.filter(p=>p.stock>0).map(p=>`<option value="${p.id}">${esc(p.name)} · ${p.stock} available · ${money(p.price)}</option>`).join('');openModal(t('addSale'),`<form onsubmit="saveSale(event)"><div class="formgrid"><div class="field full"><label>${t('productName')}</label><select name="product" required>${opts}</select></div><div class="field"><label>${t('units')}</label><input name="qty" type="number" min="1" value="1" required></div><div class="field"><label>${t('salePrice')}</label><input name="price" type="number" min="0" step=".01" required></div><div class="field full"><label>${t('customer')}</label><input name="customer"></div></div><div class="actions"><button type="button" class="secondary" onclick="closeModal()">${t('cancel')}</button><button>${t('record')}</button></div></form>`);let s=$('#modalBody select'),p=db.products.find(x=>x.id===s?.value);if(p)$('#modalBody [name=price]').value=p.price;s?.addEventListener('change',()=>{let x=db.products.find(y=>y.id===s.value);$('#modalBody [name=price]').value=x?.price||0})}
+function saveSale(e){e.preventDefault();let f=new FormData(e.target),p=db.products.find(x=>x.id===f.get('product')),qty=+f.get('qty');if(!p||p.stock<qty){alert(t('noStock'));return}p.stock-=qty;db.sales.unshift({id:crypto.randomUUID(),date:new Date().toLocaleDateString(),product:p.name,qty,price:+f.get('price'),customer:f.get('customer')});addActivity('Sale: '+qty+' × '+p.name);persist();closeModal();render();alert(t('saleSuccess'))}
+function supplierModal(){openSupplierForm(null)}
+function editSupplier(id){let x=db.suppliers.find(s=>s.id===id);if(x)openSupplierForm(x)}
+function openSupplierForm(x){openModal(t('suppliers'),`<form onsubmit="saveSupplier(event)"><input type="hidden" name="id" value="${x?esc(x.id):''}"><div class="formgrid"><div class="field"><label>${t('supplierName')}</label><input name="name" value="${x?esc(x.name):''}" required></div><div class="field"><label>${t('phone')}</label><input name="contact" value="${x?esc(x.contact||''):''}"></div><div class="field full"><label>${t('notes')}</label><input name="notes" value="${x?esc(x.notes||''):''}"></div></div><div class="actions"><button type="button" class="secondary" onclick="closeModal()">${t('cancel')}</button><button>${t('save')}</button></div></form>`)}
+function saveSupplier(e){e.preventDefault();let f=new FormData(e.target),id=f.get('id'),data={name:f.get('name'),contact:f.get('contact'),notes:f.get('notes')};if(id){let x=db.suppliers.find(s=>s.id===id);if(x)Object.assign(x,data);addActivity('Supplier updated: '+data.name)}else{db.suppliers.push({id:crypto.randomUUID(),...data});addActivity('Supplier added: '+data.name)}persist();closeModal();render()}
+function del(type,id){if(type==='materials'){let used=db.products.filter(p=>(p.recipe||[]).some(l=>l.id===id));if(used.length){if(!confirm(t('usedInRecipes')))return;used.forEach(p=>p.recipe=p.recipe.filter(l=>l.id!==id));}}if(!confirm(t('confirmDelete')))return;db[type]=db[type].filter(x=>x.id!==id);persist();render()}
+function exportData(){let blob=new Blob([JSON.stringify(db,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='terrarium-manager-backup.json';a.click();URL.revokeObjectURL(a.href)}
+$('#lang').value=lang;function syncSalesShortcut(){let el=$('#salesShortcutLabel');if(el)el.textContent=lang==='pt'?'Vendas':'Sales'}$('#lang').addEventListener('change',e=>{lang=e.target.value;localStorage.setItem('tm_lang',lang);syncSalesShortcut();render()});$('#exportBtn').addEventListener('click',exportData);syncSalesShortcut();render();
+</script></body></html>
