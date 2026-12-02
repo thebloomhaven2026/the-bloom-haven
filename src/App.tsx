@@ -233,7 +233,8 @@ export default function App() {
   const navigate = (next: Page) => { setPage(next); setQuery(''); setCategory(''); setMobileMenu(false); };
   const openSales = (tab: 'checkout' | 'history' = 'checkout') => window.open(import.meta.env.BASE_URL + 'sales.html' + (tab === 'history' ? '?tab=history' : ''), '_blank', 'noopener,noreferrer');
   const menu: { id: Page; label: string; icon: typeof Leaf }[] = [
-    { id: 'dashboard', label: t.dashboard, icon: TrendingUp }, { id: 'inventory', label: t.inventory, icon: Boxes },
+    { id: 'dashboard', label: t.dashboard, icon: TrendingUp },
+    ...(!salesWindow ? [{ id: 'inventory' as const, label: t.inventory, icon: Boxes }] : []),
     { id: 'customers', label: t.customers, icon: Users }, { id: 'finance', label: t.finance, icon: Wallet }
   ];
 
