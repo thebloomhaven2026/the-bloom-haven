@@ -3,6 +3,11 @@ import react from '@vitejs/plugin-react';
 
 export default defineConfig({
   base: process.env.GITHUB_ACTIONS ? '/the-bloom-haven/' : '/',
-  plugins: [react()]
+  plugins: [react()],
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'sales.html']
+    }
+  }
 });
 
