@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ChangeEvent, FormEvent, ReactNode } from 'react';
+import { parse as parseJSON5 } from 'json5';
 import {
   AlertTriangle, ArrowDownToLine, ArrowUpFromLine, Boxes, CalendarDays, Check, ChevronDown,
   ChevronLeft, ChevronRight, CircleDollarSign, ClipboardList, Download, FileUp, Flower2,
@@ -7,6 +8,7 @@ import {
   ShoppingCart, Sprout, Trash2, TrendingUp, Users, Wallet, X
 } from 'lucide-react';
 import type { AppData, AppSettings, Batch, Customer, Expense, Material, Movement, PaymentEntry, Product, RecipeLine, Sale, SaleLine, Supplier } from './types';
+import { supabase } from './supabase';
 
 const KEY = 'tbh_manager_v2';
 const LEGACY_KEY = 'terrarium_db';
@@ -33,17 +35,17 @@ const baseData = (): AppData => ({ ...EMPTY, materials: [], suppliers: [], produ
 function normalize(raw: any): AppData {
   const d = raw && typeof raw === 'object' ? raw : {};
   const products: Product[] = (Array.isArray(d.products) ? d.products : []).map((p: any) => ({
-    id: str(p.id, uid()), name: str(p.name, 'Untitled product'), sku: str(p.sku), category: str(p.category, 'Other'),
+    id: str(p.id, uid()), name: str(p.name, 'Untitled product'), sku: str(p.sku), category: str(p.category, str(p.productType, 'Other')),
     price: num(p.price), stock: num(p.stock), labour: num(p.labour), unitCost: num(p.unitCost, NaN),
     recipe: (Array.isArray(p.recipe) ? p.recipe : []).map((r: any) => ({ id: str(r.id, uid()), materialId: str(r.materialId || r.id), qty: num(r.qty) }))
   }));
   return {
     ...baseData(),
     materials: (Array.isArray(d.materials) ? d.materials : []).map((m: any) => ({
-      id: str(m.id, uid()), name: str(m.name, 'Untitled material'), category: str(m.category, 'Other'), unit: str(m.unit, 'unit'),
-      qty: num(m.qty), min: num(m.min), cost: num(m.cost), supplier: str(m.supplier), sku: str(m.sku)
+      id: str(m.id, uid()), name: str(m.name, 'Untitled material'), category: str(m.category, str(m.cat, 'Other')), unit: str(m.unit, 'unit'),
+      qty: num(m.qty), min: num(m.min), cost: num(m.cost, num(m.unitCost)), supplier: str(m.supplier), sku: str(m.sku)
     })),
-    suppliers: (Array.isArray(d.suppliers) ? d.suppliers : []).map((s: any) => ({ id: str(s.id, uid()), name: str(s.name, 'Supplier'), email: str(s.email), phone: str(s.phone), notes: str(s.notes) })),
+    suppliers: (Array.isArray(d.suppliers) ? d.suppliers : []).map((s: any) => ({ id: str(s.id, uid()), name: str(s.name, 'Supplier'), email: str(s.email), phone: str(s.phone), notes: str(s.notes, str(s.contact)) })),
     products,
     sales: (Array.isArray(d.sales) ? d.sales : []).map((s: any) => ({
       id: str(s.id, uid()), date: str(s.date, new Date().toISOString()), receipt: str(s.receipt, str(s.receiptNo, 'LEGACY-' + String(s.id || 'SALE').slice(-8))),
@@ -62,6 +64,39 @@ function normalize(raw: any): AppData {
       productCategories: Array.isArray(d.settings?.productCategories) ? d.settings.productCategories : freshSettings().productCategories,
       paymentMethods: Array.isArray(d.settings?.paymentMethods) ? d.settings.paymentMethods : freshSettings().paymentMethods }
   };
+}
+
+function legacyDataFromHtml(source: string): any {
+  const marker = /\bconst\s+starterData\s*=\s*/.exec(source);
+  if (!marker) throw new Error('No starterData object was found');
+  const start = marker.index + marker[0].length;
+  const stack: string[] = [];
+  let quote = '';
+  let escaped = false;
+  let lineComment = false;
+  let blockComment = false;
+  for (let i = start; i < source.length; i += 1) {
+    const ch = source[i];
+    const next = source[i + 1];
+    if (lineComment) { if (ch === '\n') lineComment = false; continue; }
+    if (blockComment) { if (ch === '*' && next === '/') { blockComment = false; i += 1; } continue; }
+    if (quote) {
+      if (escaped) escaped = false;
+      else if (ch === '\\') escaped = true;
+      else if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '/' && next === '/') { lineComment = true; i += 1; continue; }
+    if (ch === '/' && next === '*') { blockComment = true; i += 1; continue; }
+    if (ch === '"' || ch === "'" || ch === '`') { quote = ch; continue; }
+    if (ch === '{' || ch === '[') stack.push(ch);
+    else if (ch === '}' || ch === ']') {
+      const expected = ch === '}' ? '{' : '[';
+      if (stack.pop() !== expected) throw new Error('Invalid legacy data object');
+      if (!stack.length) return parseJSON5(source.slice(start, i + 1));
+    }
+  }
+  throw new Error('Incomplete legacy data object');
 }
 
 function loadData(): AppData {
@@ -85,7 +120,7 @@ const copy = {
     product: 'Product', customer: 'Customer', payment: 'Payment', discount: 'Discount', total: 'Total', completeSale: 'Complete sale', cart: 'Basket', emptyCart: 'Your basket is empty',
     noItems: 'No records yet', batchQty: 'Units to produce', produce: 'Produce batch', expenses: 'Expenses', addExpense: 'Add expense', description: 'Description', amount: 'Amount (€)', date: 'Date',
     customerBook: 'Customer book', email: 'Email', phone: 'Phone', notes: 'Notes', import: 'Import backup', export: 'Export backup', language: 'Language',
-    backup: 'Your records stay in this browser. Export a backup regularly.', searchItems: 'Search items', addCustomer: 'Add customer', salesHistory: 'Sales history', expensesTitle: 'Business expenses', batchHistory: 'Production batches',
+    backup: 'Your records are saved in this browser and synced to your Supabase account. Export a backup regularly.', searchItems: 'Search items', addCustomer: 'Add customer', salesHistory: 'Sales history', expensesTitle: 'Business expenses', batchHistory: 'Production batches',
     chooseProduct: 'Choose a product', walkIn: 'Walk-in customer', remove: 'Remove', saved: 'Saved locally', suppliers: 'Suppliers', movements: 'Stock history', productStock: 'Finished stock',
     lineDiscount: 'Item discount', orderDiscount: 'Order discount', addPayment: 'Add payment method', amountPaid: 'Cash received', change: 'Change due', split: 'Split payment', note: 'Order note',
     receipt: 'Receipt', printReceipt: 'Print receipt', refundUnit: 'Refund one unit', refund: 'Refund', searchSales: 'Search sales or receipts', noSales: 'No sales in this period',
@@ -106,7 +141,7 @@ const copy = {
     product: 'Produto', customer: 'Cliente', payment: 'Pagamento', discount: 'Desconto', total: 'Total', completeSale: 'Finalizar venda', cart: 'Carrinho', emptyCart: 'Seu carrinho está vazio',
     noItems: 'Nenhum registro ainda', batchQty: 'Unidades para produzir', produce: 'Produzir lote', expenses: 'Despesas', addExpense: 'Adicionar despesa', description: 'Descrição', amount: 'Valor (€)', date: 'Data',
     customerBook: 'Cadastro de clientes', email: 'E-mail', phone: 'Telefone', notes: 'Observações', import: 'Importar backup', export: 'Exportar backup', language: 'Idioma',
-    backup: 'Seus registros ficam neste navegador. Exporte um backup regularmente.', searchItems: 'Buscar itens', addCustomer: 'Adicionar cliente', salesHistory: 'Histórico de vendas', expensesTitle: 'Despesas do negócio', batchHistory: 'Lotes de produção',
+    backup: 'Seus registros ficam salvos neste navegador e sincronizados com sua conta Supabase. Exporte um backup regularmente.', searchItems: 'Buscar itens', addCustomer: 'Adicionar cliente', salesHistory: 'Histórico de vendas', expensesTitle: 'Despesas do negócio', batchHistory: 'Lotes de produção',
     chooseProduct: 'Escolha um produto', walkIn: 'Cliente avulso', remove: 'Remover', saved: 'Salvo localmente', suppliers: 'Fornecedores', movements: 'Histórico do estoque', productStock: 'Produtos prontos',
     lineDiscount: 'Desconto no item', orderDiscount: 'Desconto no pedido', addPayment: 'Adicionar forma de pagamento', amountPaid: 'Valor recebido', change: 'Troco', split: 'Dividir pagamento', note: 'Observação do pedido',
     receipt: 'Comprovante', printReceipt: 'Imprimir comprovante', refundUnit: 'Devolver uma unidade', refund: 'Devolução', searchSales: 'Buscar venda ou comprovante', noSales: 'Nenhuma venda neste período',
@@ -179,12 +214,83 @@ export default function App() {
   const [draftRecipe, setDraftRecipe] = useState<RecipeLine[]>([]);
   const [pendingImport, setPendingImport] = useState<AppData | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [authUser, setAuthUser] = useState<{ id: string; email?: string } | null>(null);
+  const [authReady, setAuthReady] = useState(false);
+  const [cloudReady, setCloudReady] = useState(false);
+  const [cloudStatus, setCloudStatus] = useState<'syncing' | 'synced' | 'error' | ''>('');
+  const [authMode, setAuthMode] = useState<'signin' | 'signup'>('signin');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authMessage, setAuthMessage] = useState('');
+  const [authBusy, setAuthBusy] = useState(false);
+  const cloudReadyRef = useRef(false);
+  const authUserRef = useRef<string | null>(null);
   const t: Copy = copy[lang];
 
   useEffect(() => {
     try { localStorage.setItem(KEY, JSON.stringify(data)); }
     catch (error) { console.error('Could not save local business data', error); setToast('Could not save. Export a backup and clear space in this browser.'); }
   }, [data]);
+  useEffect(() => {
+    let active = true;
+    let generation = 0;
+    const subscription = supabase.auth.onAuthStateChange((_event, session) => {
+      const currentUserId = session?.user.id || null;
+      setAuthReady(true);
+      setAuthUser(session?.user || null);
+      const previousUserId = authUserRef.current;
+      authUserRef.current = currentUserId;
+      if (!currentUserId) {
+        generation += 1;
+        cloudReadyRef.current = false;
+        setCloudReady(false);
+        setCloudStatus('');
+        return;
+      }
+      if (currentUserId === previousUserId && cloudReadyRef.current) return;
+      const request = ++generation;
+      cloudReadyRef.current = false;
+      setCloudReady(false);
+      setCloudStatus('syncing');
+      window.setTimeout(() => {
+        void (async () => {
+          try {
+            const { data: row, error } = await supabase.from('business_data').select('payload').eq('user_id', currentUserId).maybeSingle();
+            if (error) throw error;
+            if (!active || request !== generation) return;
+            if (row?.payload) {
+              const localSnapshot = localStorage.getItem(KEY) || localStorage.getItem(LEGACY_KEY);
+              if (localSnapshot && !localStorage.getItem('tbh_manager_v2_pre_supabase')) localStorage.setItem('tbh_manager_v2_pre_supabase', localSnapshot);
+              const remoteData = normalize(row.payload);
+              setData(remoteData);
+              setLang(remoteData.settings.language);
+            } else {
+              const localData = loadData();
+              const { error: saveError } = await supabase.from('business_data').upsert({ user_id: currentUserId, payload: localData, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+              if (saveError) throw saveError;
+            }
+            if (!active || request !== generation) return;
+            cloudReadyRef.current = true;
+            setCloudReady(true);
+            setCloudStatus('synced');
+          } catch (error) {
+            console.error('Supabase sync failed', error);
+            if (active && request === generation) { cloudReadyRef.current = false; setCloudReady(false); setCloudStatus('error'); }
+          }
+        })();
+      }, 0);
+    });
+    return () => { active = false; subscription.data.subscription.unsubscribe(); };
+  }, []);
+  useEffect(() => {
+    if (!authUser || !cloudReady) return;
+    const timer = window.setTimeout(() => {
+      setCloudStatus('syncing');
+      void supabase.from('business_data').upsert({ user_id: authUser.id, payload: data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
+        .then(({ error }) => setCloudStatus(error ? 'error' : 'synced')).catch(() => setCloudStatus('error'));
+    }, 800);
+    return () => window.clearTimeout(timer);
+  }, [data, authUser, cloudReady]);
   useEffect(() => {
     const syncOtherTab = (event: StorageEvent) => {
       if (event.key !== KEY || !event.newValue) return;
@@ -359,7 +465,13 @@ export default function App() {
   const readImport = (file?: File) => {
     if (!file) return;
     const reader = new FileReader(); reader.onload = () => {
-      try { const parsed = JSON.parse(String(reader.result)); const candidate = parsed.data || parsed; if (!candidate || !Array.isArray(candidate.materials) || !Array.isArray(candidate.products) || !Array.isArray(candidate.sales)) throw new Error('Invalid format'); setPendingImport(normalize(candidate)); setModal('import'); }
+      try {
+        const source = String(reader.result);
+        const parsed = /<html|<!doctype\s+html/i.test(source) ? legacyDataFromHtml(source) : JSON.parse(source);
+        const candidate = parsed.data || parsed;
+        if (!candidate || !Array.isArray(candidate.materials) || !Array.isArray(candidate.products) || !Array.isArray(candidate.sales)) throw new Error('Invalid format');
+        setPendingImport(normalize(candidate)); setModal('import');
+      }
       catch { notify(lang === 'pt' ? 'Arquivo de backup inválido.' : 'Invalid backup file.'); }
     }; reader.readAsText(file); if (fileRef.current) fileRef.current.value = '';
   };
@@ -378,6 +490,22 @@ export default function App() {
     const rows = [['Date', 'Receipt', 'Customer', 'Items', 'Payments', 'Gross total', 'Refunds', 'Net total'], ...salesInRange.map((s) => [dateLabel(s.date, lang), s.receipt, s.customer, String(s.lines.reduce((a, l) => a + l.qty, 0)), s.payment, s.total.toFixed(2), saleRefunds(s).toFixed(2), netSale(s).toFixed(2)])];
     const csv = rows.map((row) => row.map((cell) => '"' + String(cell).replace(/"/g, '""') + '"').join(',')).join('\r\n'); const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' })); const a = document.createElement('a'); a.href = url; a.download = 'the-bloom-haven-sales-' + today() + '.csv'; a.click(); URL.revokeObjectURL(url);
   };
+  const submitAuth = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault(); setAuthBusy(true); setAuthMessage('');
+    try {
+      if (authMode === 'signup') {
+        const { data: result, error } = await supabase.auth.signUp({ email: authEmail.trim(), password: authPassword, options: { emailRedirectTo: window.location.href } });
+        if (error) throw error;
+        setAuthMessage(result.session ? (lang === 'pt' ? 'Conta criada. Seus dados locais serão sincronizados.' : 'Account created. Your local records will sync.') : (lang === 'pt' ? 'Conta criada. Confirme seu e-mail pelo link enviado para entrar.' : 'Account created. Confirm your email using the link we sent, then sign in.'));
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email: authEmail.trim(), password: authPassword });
+        if (error) throw error;
+      }
+    } catch (error) {
+      setAuthMessage(error instanceof Error ? error.message : (lang === 'pt' ? 'Não foi possível autenticar.' : 'Could not sign in.'));
+    } finally { setAuthBusy(false); }
+  };
+  const signOut = async () => { await supabase.auth.signOut(); };
 
   const periodOptions: { id: Range; label: string }[] = [{ id: 'today', label: t.today }, { id: 'week', label: t.week }, { id: 'month', label: t.month }, { id: 'year', label: t.year }, { id: 'all', label: t.all }];
   const periodSelect = <select className="period-select" value={range} onChange={(e) => setRange(e.target.value as Range)} aria-label={lang === 'pt' ? 'Período' : 'Date range'}>{periodOptions.map((x) => <option value={x.id} key={x.id}>{x.label}</option>)}</select>;
@@ -398,16 +526,33 @@ export default function App() {
     <div className="modal-actions"><button className="button secondary" onClick={() => { closeModal(); setLastReceiptId(''); }}>{t.cancel}</button><button className="button primary" onClick={() => window.print()}><Printer size={16}/>{t.printReceipt}</button></div>
   </ModalShell>;
 
+  if (!authReady || (authUser && !cloudReady && cloudStatus !== 'error')) return <div className="auth-screen"><div className="auth-card"><img src={import.meta.env.BASE_URL + 'brand/logo.jpg'} alt="The Bloom Haven"/><p>{lang === 'pt' ? 'Conectando ao seu espaço seguro…' : 'Connecting to your secure workspace…'}</p></div></div>;
+  if (!authUser) return <div className="auth-screen"><div className="auth-card">
+    <button className="auth-language" onClick={() => setLang((value) => value === 'pt' ? 'en' : 'pt')}>{lang === 'pt' ? 'English' : 'Português'}</button>
+    <img src={import.meta.env.BASE_URL + 'brand/logo.jpg'} alt="The Bloom Haven · Botanical Living"/>
+    <span className="eyebrow">{lang === 'pt' ? 'ESPAÇO DE GESTÃO' : 'BUSINESS WORKSPACE'}</span>
+    <h1>{lang === 'pt' ? 'Entre para continuar' : 'Sign in to continue'}</h1>
+    <p>{lang === 'pt' ? 'Sua conta mantém estoque, vendas e registros sincronizados com segurança.' : 'Your account securely syncs stock, sales and business records.'}</p>
+    <form onSubmit={submitAuth}>
+      <label className="field"><span>{lang === 'pt' ? 'E-mail' : 'Email'}</span><input type="email" autoComplete="email" required value={authEmail} onChange={(e) => setAuthEmail(e.target.value)}/></label>
+      <label className="field"><span>{lang === 'pt' ? 'Senha' : 'Password'}</span><input type="password" autoComplete={authMode === 'signup' ? 'new-password' : 'current-password'} minLength={8} required value={authPassword} onChange={(e) => setAuthPassword(e.target.value)}/></label>
+      <button className="button primary auth-submit" disabled={authBusy}>{authBusy ? (lang === 'pt' ? 'Aguarde…' : 'Please wait…') : authMode === 'signup' ? (lang === 'pt' ? 'Criar conta' : 'Create account') : (lang === 'pt' ? 'Entrar e sincronizar' : 'Sign in and sync')}</button>
+    </form>
+    {authMessage && <p className="auth-message" role="status">{authMessage}</p>}
+    <button className="auth-toggle" onClick={() => { setAuthMode((mode) => mode === 'signin' ? 'signup' : 'signin'); setAuthMessage(''); }}>{authMode === 'signin' ? (lang === 'pt' ? 'Primeiro acesso? Criar conta' : 'New here? Create an account') : (lang === 'pt' ? 'Já tem conta? Entrar' : 'Already have an account? Sign in')}</button>
+    <small>{lang === 'pt' ? 'Ao entrar pela primeira vez, o aplicativo salva uma cópia local e envia seus dados atuais para a conta.' : 'On first sign-in, the app keeps a local safety copy and uploads your current records to this account.'}</small>
+  </div></div>;
+
   return <div className="app-shell">
     <header className="brand-header">
       <a className="brand-logo" href="#dashboard" onClick={(e) => { e.preventDefault(); navigate('dashboard'); }} aria-label="The Bloom Haven home"><img src={import.meta.env.BASE_URL + 'brand/logo.jpg'} alt="The Bloom Haven · Botanical Living"/></a>
       <div className="brand-header-copy"><span className="eyebrow">BOTANICAL BUSINESS STUDIO</span><h1>{data.settings.storeName || 'THE BLOOM HAVEN'}</h1><p>{t.welcome}</p></div>
-      <div className="header-actions"><button className="language-switch" onClick={() => { const next = lang === 'en' ? 'pt' : 'en'; setLang(next); updateData((d) => ({ ...d, settings: { ...d.settings, language: next } })); }}><Languages size={16}/>{lang.toUpperCase()}</button><button className="settings-shortcut" onClick={() => navigate('settings')} title={t.settings}><Settings size={15}/><span>{t.settings}</span></button></div>
+      <div className="header-actions"><span className={'cloud-status ' + (cloudStatus === 'error' ? 'error' : '')} title={authUser.email || ''}><i/>{cloudStatus === 'syncing' ? (lang === 'pt' ? 'Sincronizando' : 'Syncing') : cloudStatus === 'error' ? (lang === 'pt' ? 'Falha na nuvem' : 'Cloud error') : (lang === 'pt' ? 'Sincronizado' : 'Synced')}</span><button className="language-switch" onClick={() => { const next = lang === 'en' ? 'pt' : 'en'; setLang(next); updateData((d) => ({ ...d, settings: { ...d.settings, language: next } })); }}><Languages size={16}/>{lang.toUpperCase()}</button><button className="settings-shortcut" onClick={() => navigate('settings')} title={t.settings}><Settings size={15}/><span>{t.settings}</span></button><button className="signout-button" onClick={signOut} title={lang === 'pt' ? 'Sair' : 'Sign out'}><X size={15}/></button></div>
     </header>
     {page !== 'dashboard' && <nav className={'main-nav' + (mobileMenu ? ' nav-open' : '')} aria-label="Main navigation">
       <button className="nav-mobile-toggle" onClick={() => setMobileMenu((v) => !v)}><span>{t[page]}</span><ChevronDown size={16}/></button>
       <div className="nav-links">{menu.map(({ id, label, icon: Icon }) => <button key={id} className={'nav-link' + (page === id ? ' active' : '')} onClick={() => navigate(id)}><Icon size={16}/><span>{label}</span>{id === 'inventory' && lowMaterials.length > 0 && <em>{lowMaterials.length}</em>}</button>)}</div>
-      <span className="local-indicator"><i/> {lang === 'pt' ? 'SALVO NESTE NAVEGADOR' : 'SAVED IN THIS BROWSER'}</span>
+      <span className="local-indicator"><i/> {lang === 'pt' ? 'SINCRONIZAÇÃO COM SUPABASE ATIVA' : 'SUPABASE SYNC ACTIVE'}</span>
     </nav>}
     <main className="main-content">
       <div className="page-heading"><div><span className="eyebrow">{data.settings.tagline}</span><h2>{t[page]}</h2></div>{page !== 'settings' && <div className="heading-tools">{(page === 'dashboard' || page === 'finance') && periodSelect}{page === 'sales' && <button className="button secondary" onClick={exportCsv}><Download size={15}/>{t.exportCsv}</button>}</div>}</div>
@@ -482,7 +627,7 @@ export default function App() {
       {page === 'settings' && <>
         <section className="settings-layout"><div className="panel settings-brand-panel"><span className="eyebrow">THE BLOOM HAVEN</span><img src={import.meta.env.BASE_URL + 'brand/logo.jpg'} alt="The Bloom Haven Botanical Living logo"/><p>{lang === 'pt' ? 'Marca oficial usada no cabeçalho e nos comprovantes.' : 'Official mark used in the header and receipts.'}</p></div>
           <form className="panel settings-form" onSubmit={saveSettings}><div className="panel-heading"><div><span className="eyebrow">{t.settingsTitle}</span><h3>{lang === 'pt' ? 'Preferências da loja' : 'Store preferences'}</h3></div></div><div className="form-grid"><Field label={t.storeName} name="storeName" defaultValue={data.settings.storeName}/><Field label={t.tagline} name="tagline" defaultValue={data.settings.tagline}/><label className="field"><span>{t.language}</span><select name="language" defaultValue={lang}><option value="en">English</option><option value="pt">Português</option></select></label><Field label={lang === 'pt' ? 'Moeda' : 'Currency'} name="currency" value="EUR"/><label className="field full-field"><span>{t.paymentMethods}</span><input name="paymentMethods" defaultValue={data.settings.paymentMethods.join(', ')} placeholder="Cash, Card, Bank transfer"/></label><label className="field full-field"><span>{t.materialCategories}</span><input name="materialCategories" defaultValue={data.settings.materialCategories.join(', ')}/></label><label className="field full-field"><span>{t.productCategories}</span><input name="productCategories" defaultValue={data.settings.productCategories.join(', ')}/></label></div><div className="notice"><AlertTriangle size={16}/><p>{t.taxNote}</p></div><div className="form-actions"><button className="button primary"><Check size={16}/>{t.save}</button></div></form></section>
-        <section className="panel backup-panel"><div className="panel-heading"><div><span className="eyebrow">{lang === 'pt' ? 'SEGURANÇA DOS DADOS' : 'DATA SAFETY'}</span><h3>{lang === 'pt' ? 'Backup e restauração' : 'Backup and restore'}</h3></div></div><p>{t.backup}</p><div className="backup-actions"><button className="button secondary" onClick={exportBackup}><Download size={16}/>{t.export}</button><button className="button outline" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t.import}</button><input ref={fileRef} hidden type="file" accept="application/json" onChange={(e: ChangeEvent<HTMLInputElement>) => readImport(e.target.files?.[0])}/></div></section>
+        <section className="panel backup-panel"><div className="panel-heading"><div><span className="eyebrow">{lang === 'pt' ? 'SEGURANÇA DOS DADOS' : 'DATA SAFETY'}</span><h3>{lang === 'pt' ? 'Backup e restauração' : 'Backup and restore'}</h3></div></div><p>{t.backup}</p><p className="muted-copy">{lang === 'pt' ? 'Você também pode selecionar o HTML antigo do Terrarium Manager para importar os dados iniciais dele. Registros guardados somente no armazenamento local desse arquivo não podem ser lidos pelo site; exporte-os no HTML antigo antes de importar.' : 'You can also select the old Terrarium Manager HTML to import its starter records. Records saved only in that file’s browser storage cannot be read by this site; export them from the old HTML first.'}</p><div className="backup-actions"><button className="button secondary" onClick={exportBackup}><Download size={16}/>{t.export}</button><button className="button outline" onClick={() => fileRef.current?.click()}><FileUp size={16}/>{t.import}</button><input ref={fileRef} hidden type="file" accept="application/json,.json,text/html,.html" onChange={(e: ChangeEvent<HTMLInputElement>) => readImport(e.target.files?.[0])}/></div></section>
       </>}
     </main>
     <footer className="page-footer"><span>THE BLOOM HAVEN · BOTANICAL LIVING</span><span>{lang === 'pt' ? 'GESTÃO LOCAL · SEUS DADOS FICAM NO NAVEGADOR' : 'LOCAL MANAGER · YOUR DATA STAYS IN THIS BROWSER'}</span></footer>
@@ -505,12 +650,31 @@ function ModalActions({ t, submitLabel }: { t: Copy; submitLabel?: string }) { r
 
 function EmptyState({ text }: { text: string }) { return <div className="empty-state"><span className="empty-flower"><Flower2 size={22}/></span><p>{text}</p></div>; }
 
+function SortHeader({ label, active, direction, onClick }: { label: string; active: boolean; direction: 'asc' | 'desc'; onClick: () => void }) {
+  return <th aria-sort={active ? direction === 'asc' ? 'ascending' : 'descending' : 'none'}><button type="button" className="sort-head" onClick={onClick}><span>{label}</span><span className="sort-indicator" aria-hidden="true">{active ? direction === 'asc' ? '↑' : '↓' : '↕'}</span></button></th>;
+}
+
 function MaterialTable({ items, lang, t, onStock, onEdit, onDelete }: { items: Material[]; lang: Lang; t: Copy; onStock: (m: Material) => void; onEdit: (m: Material) => void; onDelete: (m: Material) => void }) {
-  return <div className="table-wrap"><table><thead><tr><th>{t.item}</th><th>{t.category}</th><th>{t.supplier}</th><th>{t.stock}</th><th>{t.unitCost}</th><th>{t.status}</th><th>{t.actions}</th></tr></thead><tbody>{items.map((m) => <tr key={m.id}><td><b>{m.name}</b><small>{m.sku || '—'}</small></td><td>{m.category}</td><td>{m.supplier || '—'}</td><td>{m.qty} {m.unit}<small>{lang === 'pt' ? 'mín. ' : 'min. '}{m.min} {m.unit}</small></td><td>{money(m.cost, lang)}</td><td><span className={'status ' + (m.qty <= m.min ? 'warn' : 'good')}>{m.qty <= m.min ? t.reorder : t.inStock}</span></td><td><div className="row-actions"><button className="icon-button" title={t.adjust} onClick={() => onStock(m)}><ArrowDownToLine size={15}/><ArrowUpFromLine size={15}/></button><button className="icon-button" title={t.edit} onClick={() => onEdit(m)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(m)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
+  const [sort, setSort] = useState<{ key: keyof Material | 'status'; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
+  const sortedItems = useMemo(() => [...items].sort((a, b) => {
+    const statusRank = (item: Material) => item.qty <= 0 ? 0 : item.qty <= item.min ? 1 : 2;
+    const left = sort.key === 'status' ? statusRank(a) : a[sort.key]; const right = sort.key === 'status' ? statusRank(b) : b[sort.key];
+    const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left ?? '').localeCompare(String(right ?? ''), lang === 'pt' ? 'pt' : 'en', { numeric: true, sensitivity: 'base' });
+    return sort.direction === 'asc' ? result : -result;
+  }), [items, sort, lang]);
+  const orderBy = (key: keyof Material | 'status') => setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
+  return <div className="table-wrap"><table><thead><tr><SortHeader label={t.item} active={sort.key === 'name'} direction={sort.direction} onClick={() => orderBy('name')}/><SortHeader label={t.category} active={sort.key === 'category'} direction={sort.direction} onClick={() => orderBy('category')}/><SortHeader label={t.supplier} active={sort.key === 'supplier'} direction={sort.direction} onClick={() => orderBy('supplier')}/><SortHeader label={t.stock} active={sort.key === 'qty'} direction={sort.direction} onClick={() => orderBy('qty')}/><SortHeader label={t.unitCost} active={sort.key === 'cost'} direction={sort.direction} onClick={() => orderBy('cost')}/><SortHeader label={t.status} active={sort.key === 'status'} direction={sort.direction} onClick={() => orderBy('status')}/><th>{t.actions}</th></tr></thead><tbody>{sortedItems.map((m) => <tr key={m.id}><td><b>{m.name}</b><small>{m.sku || '—'}</small></td><td>{m.category}</td><td>{m.supplier || '—'}</td><td>{m.qty} {m.unit}<small>{lang === 'pt' ? 'mín. ' : 'min. '}{m.min} {m.unit}</small></td><td>{money(m.cost, lang)}</td><td><span className={'status ' + (m.qty <= m.min ? 'warn' : 'good')}>{m.qty <= m.min ? t.reorder : t.inStock}</span></td><td><div className="row-actions"><button className="icon-button" title={t.adjust} onClick={() => onStock(m)}><ArrowDownToLine size={15}/><ArrowUpFromLine size={15}/></button><button className="icon-button" title={t.edit} onClick={() => onEdit(m)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(m)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
 }
 
 function ProductTable({ items, lang, t, onEdit, onDelete }: { items: Product[]; lang: Lang; t: Copy; onEdit: (p: Product) => void; onDelete: (p: Product) => void }) {
-  return <div className="table-wrap"><table><thead><tr><th>{t.item}</th><th>{t.category}</th><th>{t.sku}</th><th>{t.stock}</th><th>{t.price}</th><th>{t.recipe}</th><th>{t.actions}</th></tr></thead><tbody>{items.map((p) => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.category}</td><td>{p.sku || '—'}</td><td><span className={'status ' + (p.stock ? 'good' : 'warn')}>{p.stock || t.out}</span></td><td>{money(p.price, lang)}</td><td>{p.recipe.length} {lang === 'pt' ? 'insumos' : 'materials'}</td><td><div className="row-actions"><button className="icon-button" title={t.edit} onClick={() => onEdit(p)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(p)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
+  const [sort, setSort] = useState<{ key: keyof Product | 'recipeCount'; direction: 'asc' | 'desc' }>({ key: 'name', direction: 'asc' });
+  const sortedItems = useMemo(() => [...items].sort((a, b) => {
+    const left = sort.key === 'recipeCount' ? a.recipe.length : a[sort.key]; const right = sort.key === 'recipeCount' ? b.recipe.length : b[sort.key];
+    const result = typeof left === 'number' && typeof right === 'number' ? left - right : String(left ?? '').localeCompare(String(right ?? ''), lang === 'pt' ? 'pt' : 'en', { numeric: true, sensitivity: 'base' });
+    return sort.direction === 'asc' ? result : -result;
+  }), [items, sort, lang]);
+  const orderBy = (key: keyof Product | 'recipeCount') => setSort((current) => ({ key, direction: current.key === key && current.direction === 'asc' ? 'desc' : 'asc' }));
+  return <div className="table-wrap"><table><thead><tr><SortHeader label={t.item} active={sort.key === 'name'} direction={sort.direction} onClick={() => orderBy('name')}/><SortHeader label={t.category} active={sort.key === 'category'} direction={sort.direction} onClick={() => orderBy('category')}/><SortHeader label={t.sku} active={sort.key === 'sku'} direction={sort.direction} onClick={() => orderBy('sku')}/><SortHeader label={t.stock} active={sort.key === 'stock'} direction={sort.direction} onClick={() => orderBy('stock')}/><SortHeader label={t.price} active={sort.key === 'price'} direction={sort.direction} onClick={() => orderBy('price')}/><SortHeader label={t.recipe} active={sort.key === 'recipeCount'} direction={sort.direction} onClick={() => orderBy('recipeCount')}/><th>{t.actions}</th></tr></thead><tbody>{sortedItems.map((p) => <tr key={p.id}><td><b>{p.name}</b></td><td>{p.category}</td><td>{p.sku || '—'}</td><td><span className={'status ' + (p.stock ? 'good' : 'warn')}>{p.stock || t.out}</span></td><td>{money(p.price, lang)}</td><td>{p.recipe.length} {lang === 'pt' ? 'insumos' : 'materials'}</td><td><div className="row-actions"><button className="icon-button" title={t.edit} onClick={() => onEdit(p)}><Settings size={15}/></button><button className="icon-button danger-icon" title={t.delete} onClick={() => onDelete(p)}><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>;
 }
 
 function MovementTable({ movements, lang }: { movements: Movement[]; lang: Lang }) {
