@@ -28,6 +28,7 @@ export type Product = {
   price: number;
   stock: number;
   labour: number;
+  margin?: number;
   unitCost?: number;
   recipe: RecipeLine[];
 };
