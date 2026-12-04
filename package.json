@@ -9,6 +9,8 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "json5": "2.2.3",
     "@vitejs/plugin-react": "latest",
     "vite": "latest",
     "typescript": "latest",
@@ -22,3 +24,4 @@
     "@types/react-dom": "latest"
   }
 }
+
