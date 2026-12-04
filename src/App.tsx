@@ -150,13 +150,11 @@ function Field({ label, name, type = 'text', value, defaultValue, required = fal
 
 export default function App() {
   const [data, setData] = useState<AppData>(loadData);
-  const salesEntry = new URLSearchParams(window.location.search).get('tab');
-  const salesWindow = window.location.pathname.endsWith('/sales.html');
-  const [page, setPage] = useState<Page>(salesWindow ? 'sales' : 'dashboard');
+  const [page, setPage] = useState<Page>('dashboard');
   const [lang, setLang] = useState<Lang>(() => data.settings.language);
   const [range, setRange] = useState<Range>('month');
   const [inventoryTab, setInventoryTab] = useState<'materials' | 'products' | 'production' | 'produced' | 'suppliers' | 'movements'>('materials');
-  const [salesTab, setSalesTab] = useState<'checkout' | 'history'>(salesEntry === 'history' ? 'history' : 'checkout');
+  const [salesTab, setSalesTab] = useState<'checkout' | 'history'>('checkout');
   const [query, setQuery] = useState('');
   const [inventoryStatus, setInventoryStatus] = useState<'all' | 'available' | 'low' | 'empty'>('all');
   const [productionProductId, setProductionProductId] = useState('');
@@ -231,10 +229,10 @@ export default function App() {
     setModal(which);
   };
   const navigate = (next: Page) => { setPage(next); setQuery(''); setCategory(''); setMobileMenu(false); };
-  const openSales = (tab: 'checkout' | 'history' = 'checkout') => window.open(import.meta.env.BASE_URL + 'sales.html' + (tab === 'history' ? '?tab=history' : ''), '_blank', 'noopener,noreferrer');
+  const openSales = (tab: 'checkout' | 'history' = 'checkout') => { setSalesTab(tab); navigate('sales'); };
   const menu: { id: Page; label: string; icon: typeof Leaf }[] = [
     { id: 'dashboard', label: t.dashboard, icon: TrendingUp },
-    ...(!salesWindow ? [{ id: 'inventory' as const, label: t.inventory, icon: Boxes }] : []),
+    ...(page !== 'sales' ? [{ id: 'inventory' as const, label: t.inventory, icon: Boxes }] : []),
     { id: 'customers', label: t.customers, icon: Users }, { id: 'finance', label: t.finance, icon: Wallet }
   ];
 
@@ -416,9 +414,9 @@ export default function App() {
       {page === 'dashboard' && <>
         <section className="destination-grid" aria-label={lang === 'pt' ? 'Acesso rápido' : 'Quick access'}>
           <button className="destination-card destination-stock" onClick={() => navigate('inventory')}><span className="destination-icon"><Boxes size={25}/></span><span className="eyebrow">{lang === 'pt' ? 'INSUMOS E PRODUTOS' : 'MATERIALS & PRODUCTS'}</span><strong>{lang === 'pt' ? 'Estoque' : 'Stock'}</strong><span>{lang === 'pt' ? 'Consulte materiais, produtos prontos, receitas e produção.' : 'Manage materials, finished products, recipes and production.'}</span><i>{lang === 'pt' ? 'Abrir estoque →' : 'Open stock →'}</i></button>
-          <button className="destination-card destination-sales" onClick={() => openSales()}><span className="destination-icon"><ShoppingCart size={25}/></span><span className="eyebrow">{lang === 'pt' ? 'CAIXA E PEDIDOS' : 'CHECKOUT & ORDERS'}</span><strong>{lang === 'pt' ? 'Vendas' : 'Sales'}</strong><span>{lang === 'pt' ? 'Registre pedidos, pagamentos, descontos e consulte comprovantes.' : 'Record orders, payments and discounts, then review receipts.'}</span><i>{lang === 'pt' ? 'Abrir vendas em nova aba ↗' : 'Open sales in a new tab ↗'}</i></button>
+          <button className="destination-card destination-sales" onClick={() => openSales()}><span className="destination-icon"><ShoppingCart size={25}/></span><span className="eyebrow">{lang === 'pt' ? 'CAIXA E PEDIDOS' : 'CHECKOUT & ORDERS'}</span><strong>{lang === 'pt' ? 'Vendas' : 'Sales'}</strong><span>{lang === 'pt' ? 'Registre pedidos, pagamentos, descontos e consulte comprovantes.' : 'Record orders, payments and discounts, then review receipts.'}</span><i>{lang === 'pt' ? 'Abrir vendas →' : 'Open sales →'}</i></button>
         </section>
-        <section className="welcome-card"><div><span className="eyebrow">{t.actualData}</span><h3>{t.welcome}</h3><p>{new Intl.DateTimeFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p></div><button className="button primary" onClick={() => openSales()}><ShoppingCart size={16}/>{lang === 'pt' ? 'Abrir vendas em nova aba' : 'Open sales in new tab'}</button></section>
+        <section className="welcome-card"><div><span className="eyebrow">{t.actualData}</span><h3>{t.welcome}</h3><p>{new Intl.DateTimeFormat(lang === 'pt' ? 'pt-PT' : 'en-IE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())}</p></div><button className="button primary" onClick={() => openSales()}><ShoppingCart size={16}/>{lang === 'pt' ? 'Abrir vendas' : 'Open sales'}</button></section>
         <div className="kpi-grid">{kpi(t.revenue, money(revenue, lang), periodOptions.find((x) => x.id === range)?.label || '', CircleDollarSign)}{kpi(t.grossProfit, money(revenue - cogs, lang), lang === 'pt' ? 'Vendas menos custo dos produtos' : 'Sales less product costs', TrendingUp)}{kpi(t.result, money(profit, lang), lang === 'pt' ? 'Após despesas registradas' : 'After recorded expenses', Wallet)}{kpi(t.stockValue, money(stockValue, lang), data.materials.length + ' ' + t.materials.toLowerCase(), Boxes)}{kpi(t.lowStock, String(lowMaterials.length), t.lowStock, AlertTriangle, lowMaterials.length ? 'warning' : '')}</div>
         <div className="dashboard-grid"><section className="panel sales-chart-panel"><div className="panel-heading"><div><span className="eyebrow">{t.performance}</span><h3>{t.week}</h3></div><span className="chart-total">{money(barData.reduce((sum, x) => sum + x.total, 0), lang)}</span></div>{barData.some((x) => x.total > 0) ? <div className="sales-chart">{barData.map((x) => <div className="chart-column" key={x.key}><div className="chart-value">{x.total ? money(x.total, lang) : ''}</div><div className="chart-track"><i style={{ height: Math.max(x.total ? 8 : 0, x.total / maxBar * 100) + '%' }}/></div><small>{x.day}</small></div>)}</div> : <EmptyState text={lang === 'pt' ? 'As vendas aparecerão aqui quando forem registradas.' : 'Sales will appear here once they are recorded.'}/>}</section>
           <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.lowStock}</span><h3>{lang === 'pt' ? 'Atenção ao estoque' : 'Stock attention'}</h3></div><button className="quiet-link" onClick={() => { navigate('inventory'); setInventoryTab('materials'); }}>{t.inventory} <ChevronRight size={14}/></button></div>{lowMaterials.length ? lowMaterials.slice(0, 5).map((m) => <div className="compact-row" key={m.id}><span className="round-icon"><Leaf size={15}/></span><div className="row-main"><b>{m.name}</b><small>{m.qty} {m.unit} · {t.minimum.toLowerCase()} {m.min}</small></div><span className="status warn">{t.reorder}</span></div>) : <EmptyState text={t.noLow}/>}</section>
@@ -426,7 +424,7 @@ export default function App() {
         <div className="dashboard-grid lower-grid"><section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.recentSales}</span><h3>{lang === 'pt' ? 'Últimas transações' : 'Latest transactions'}</h3></div><button className="quiet-link" onClick={() => openSales('history')}>{t.salesHistory} <ChevronRight size={14}/></button></div><SalesTable sales={data.sales.slice(0, 5)} lang={lang} onSelect={(sale) => { setSelectedSaleId(sale.id); setModal('sale-detail'); }}/></section>
           <section className="panel"><div className="panel-heading"><div><span className="eyebrow">{t.reports}</span><h3>{lang === 'pt' ? 'Mais vendidos' : 'Best sellers'}</h3></div></div>{bestProducts.length ? bestProducts.map((p, index) => <div className="compact-row" key={p.name}><span className="rank">0{index + 1}</span><div className="row-main"><b>{p.name}</b><small>{p.qty} {lang === 'pt' ? 'unidades' : 'units'}</small></div><strong>{money(p.revenue, lang)}</strong></div>) : <EmptyState text={lang === 'pt' ? 'Nenhuma venda registrada no período.' : 'No sales recorded in this period.'}/>}</section>
         </div>
-        <div className="quick-actions"><button onClick={() => openSales()}><ShoppingCart/><span>{lang === 'pt' ? 'Nova venda em outra aba' : 'New sale in another tab'}</span></button><button onClick={() => openForm('material')}><Plus/><span>{t.addMaterial}</span></button><button onClick={() => openForm('product')}><Flower2/><span>{t.addProduct}</span></button><button onClick={() => openForm('production')}><PackageCheck/><span>{t.recordProduction}</span></button></div>
+        <div className="quick-actions"><button onClick={() => openSales()}><ShoppingCart/><span>{lang === 'pt' ? 'Nova venda' : 'New sale'}</span></button><button onClick={() => openForm('material')}><Plus/><span>{t.addMaterial}</span></button><button onClick={() => openForm('product')}><Flower2/><span>{t.addProduct}</span></button><button onClick={() => openForm('production')}><PackageCheck/><span>{t.recordProduction}</span></button></div>
       </>}
 
       {page === 'inventory' && <>
