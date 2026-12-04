@@ -150,11 +150,12 @@ function Field({ label, name, type = 'text', value, defaultValue, required = fal
 
 export default function App() {
   const [data, setData] = useState<AppData>(loadData);
-  const [page, setPage] = useState<Page>('dashboard');
+  const initialParams = new URLSearchParams(window.location.search);
+  const [page, setPage] = useState<Page>(initialParams.get('page') === 'sales' ? 'sales' : 'dashboard');
   const [lang, setLang] = useState<Lang>(() => data.settings.language);
   const [range, setRange] = useState<Range>('month');
   const [inventoryTab, setInventoryTab] = useState<'materials' | 'products' | 'production' | 'produced' | 'suppliers' | 'movements'>('materials');
-  const [salesTab, setSalesTab] = useState<'checkout' | 'history'>('checkout');
+  const [salesTab, setSalesTab] = useState<'checkout' | 'history'>(initialParams.get('tab') === 'history' ? 'history' : 'checkout');
   const [query, setQuery] = useState('');
   const [inventoryStatus, setInventoryStatus] = useState<'all' | 'available' | 'low' | 'empty'>('all');
   const [productionProductId, setProductionProductId] = useState('');
