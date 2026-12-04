@@ -30,6 +30,7 @@ export type Product = {
   labour: number;
   margin?: number;
   unitCost?: number;
+  imagePath?: string;
   recipe: RecipeLine[];
 };
 
@@ -55,6 +56,8 @@ export type Sale = {
   payment: string;
   payments?: PaymentEntry[];
   discount: number;
+  cashReceived?: number;
+  cashChange?: number;
   lines: SaleLine[];
   total: number;
   cost: number;
