@@ -286,8 +286,12 @@ export default function App() {
     if (!authUser || !cloudReady) return;
     const timer = window.setTimeout(() => {
       setCloudStatus('syncing');
-      void supabase.from('business_data').upsert({ user_id: authUser.id, payload: data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
-        .then(({ error }) => setCloudStatus(error ? 'error' : 'synced')).catch(() => setCloudStatus('error'));
+      void (async () => {
+        try {
+          const { error } = await supabase.from('business_data').upsert({ user_id: authUser.id, payload: data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+          setCloudStatus(error ? 'error' : 'synced');
+        } catch { setCloudStatus('error'); }
+      })();
     }, 800);
     return () => window.clearTimeout(timer);
   }, [data, authUser, cloudReady]);
