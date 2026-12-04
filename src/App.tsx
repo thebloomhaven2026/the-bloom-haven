@@ -179,8 +179,8 @@ function ModalShell({ title, onClose, children, wide = false }: { title: string;
   </div>;
 }
 
-function Field({ label, name, type = 'text', value, defaultValue, required = false, step, min, placeholder }: { label: string; name: string; type?: string; value?: string | number; defaultValue?: string | number; required?: boolean; step?: string; min?: string; placeholder?: string }) {
-  return <label className="field"><span>{label}</span><input name={name} type={type} value={value} defaultValue={defaultValue} required={required} step={step} min={min} placeholder={placeholder}/></label>;
+function Field({ label, name, type = 'text', value, defaultValue, required = false, step, min, max, placeholder }: { label: string; name: string; type?: string; value?: string | number; defaultValue?: string | number; required?: boolean; step?: string; min?: string; max?: string; placeholder?: string }) {
+  return <label className="field"><span>{label}</span><input name={name} type={type} value={value} defaultValue={defaultValue} required={required} step={step} min={min} max={max} placeholder={placeholder}/></label>;
 }
 
 export default function App() {
